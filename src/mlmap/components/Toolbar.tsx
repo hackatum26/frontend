@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useTheme } from "@/theme";
 import { QUIZ_PATH, isQuizPath, mapUrl, rememberMapHash } from "@/game/quizRoute";
+import tumLogo from "@/assets/tum-logo.svg";
 import { root } from "../data";
 import { fit, zoomBy } from "../map";
 import { searchResult } from "../search";
@@ -25,7 +26,7 @@ export function Topbar({ onSettings, searchRef }: { onSettings: () => void; sear
 
   return (
     <header className="topbar">
-      <h1 className="title">{root.label}</h1>
+      <h1 className="title"><img src={tumLogo} alt={root.label} /></h1>
       <div className="seg" role="group" aria-label="View">
         {VIEWS.map((v) => (
           <button key={v} aria-pressed={!onQuiz && view === v} title={VIEW_LABELS[v][1]}
