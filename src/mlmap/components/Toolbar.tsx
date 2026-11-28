@@ -11,6 +11,7 @@ import { clearFilters, select, setFilter, setState, setView, useStore } from "..
 const VIEW_LABELS: Record<View, [string, string]> = {
   map: ["Map", "Lineage map (V)"],
   lectures: ["Lectures", "The courses lecture by lecture (V)"],
+  upload: ["Upload", "Add a lecture's sources (V)"],
 };
 
 const Dot = ({ facet, value }: { facet: string; value: string }) =>
@@ -107,7 +108,7 @@ export function MatchCount() {
 export function Legend() {
   const view = useStore((s) => s.view);
   const colorBy = useStore((s) => s.colorBy);
-  if (view === "lectures") return null;
+  if (view !== "map") return null;
   const facet = FACETS.find((f) => f.id === colorBy);
   return (
     <div className="legend" id="legend">

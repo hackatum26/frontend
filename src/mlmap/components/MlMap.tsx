@@ -6,6 +6,7 @@ import { DEFAULTS } from "../settings";
 import { closeQuestion, getState, goBack, nextView, setState, setView, stepQuestion, toggleAnswer, useStore } from "../store";
 import { BoxPage } from "./BoxPage";
 import { Lectures } from "./Lectures";
+import { Upload } from "./Upload";
 import { MapView } from "./MapView";
 import { Filterbar, Legend, MatchCount, Topbar } from "./Toolbar";
 
@@ -48,6 +49,7 @@ export function MlMap() {
       <main className="layout">
         <section className="canvas-wrap" id="canvas-wrap">
           <Lectures />
+          <Upload />
           <MatchCount />
           <MapView />
           <Legend />

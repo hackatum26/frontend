@@ -6,19 +6,18 @@ import {
 } from "../data";
 import { focusGlossaryEntry } from "../glossary";
 import { inline, prose } from "../markdown";
-import { backTarget, goBack, openLecture, select, setFilter, setView, useStore } from "../store";
+import { goBack, openLecture, select, setFilter, setView, useStore } from "../store";
 import type { Box, CourseMaterial } from "@/api/types";
 import { isDefined } from "../util";
 import { BoxChips, Chips, Html, ItemList, Rich, Section, TopicBlock, onRichClick } from "./Html";
 import { Question } from "./Question";
 
-const VIEW_NAMES: Record<string, string> = { map: "Map", lectures: "Lectures" };
+const VIEW_NAMES: Record<string, string> = { map: "Map", lectures: "Lectures", upload: "Upload" };
 
 export function BoxPage() {
   const page = useStore((s) => s.page);
   const question = useStore((s) => s.question);
   const scroll = useStore((s) => s.scroll);
-  const target = useStore(backTarget);
   const view = useStore((s) => s.view);
   const lectureKey = useStore((s) => s.lectureKey);
   // file and Obsidian links depend on these settings
@@ -37,11 +36,9 @@ export function BoxPage() {
   const overview = useMemo(() => (page ? <BoxOverview n={box(page)} /> : null), [page, rootDir, vault]);
   if (!page) return null;
 
-  // the back button names where it leads
+  // the back button names the view it closes to
   const lec = lectureKey ? lecByKey.get(lectureKey) : undefined;
-  const backLabel = target
-    ? byId.get(target)?.label
-    : view === "lectures" && lec ? `${courseShort(lec.course)} ${lec.no}`.trim() || lec.title : VIEW_NAMES[view];
+  const backLabel = view === "lectures" && lec ? `${courseShort(lec.course)} ${lec.no}`.trim() || lec.title : VIEW_NAMES[view];
 
   return (
     <article className="reader box-page" tabIndex={-1} ref={ref} onClick={onRichClick} aria-live="polite">

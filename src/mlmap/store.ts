@@ -1,8 +1,8 @@
 // App state and the actions that change it. React components read it with useStore(); the imperative
 // map (map.ts) is driven from MapView's effects. Navigation (box page, lecture, question, view, URL hash) lives here.
 //
-// A box opens as a full-size page on top of the current view (map, concepts or lectures). Opening boxes from
-// a box page stacks them; "back" walks the stack and finally returns to the view underneath, scroll kept.
+// A box opens as a full-size page on top of the current view (map, concepts or lectures); "back" always
+// closes it, back to that view, regardless of how many boxes were opened from one another in between.
 import { useSyncExternalStore } from "react";
 import { byId, ensureQuestions, lecByKey, lecQuestions, qKey, qOwner, questionsOf, root, LECTURES, FACETS } from "./data";
 import { reveal } from "./map";
@@ -26,13 +26,9 @@ export interface ScrollRequest {
   seq: number;
 }
 
-/** Where "back" returns to: a box page (with its scroll position), or null = the view underneath. */
-export interface BackEntry { boxId: string | null; scroll: number }
-
 export interface AppState extends Settings {
   selectedId: string;                  // highlighted in the map, matrix and lecture cards
   page: string | null;                 // box shown full size, null = the view itself
-  back: BackEntry[];
   lectureKey: string | null;
   question: QuestionView | null;
   answerShown: boolean;
@@ -43,7 +39,7 @@ export interface AppState extends Settings {
 
 let state: AppState = {
   ...settings,
-  selectedId: root.id, page: null, back: [], lectureKey: null, question: null, answerShown: false,
+  selectedId: root.id, page: null, lectureKey: null, question: null, answerShown: false,
   filters: Object.fromEntries(FACETS.map((f) => [f.id, []])), query: "", scroll: null,
 };
 const listeners = new Set<() => void>();
@@ -79,21 +75,18 @@ const viewHash = (): string => (state.view === "lectures" && state.lectureKey ? 
 export function setView(v: View): void {
   if (!VIEWS.includes(v)) v = "map";
   const closing = state.page !== null;
-  setState({ view: v, page: null, back: [], question: state.question?.lecKey ? state.question : null });
+  setState({ view: v, page: null, question: state.question?.lecKey ? state.question : null });
   if (closing) setHash(viewHash());
 }
 export const nextView = (): View => VIEWS[(VIEWS.indexOf(state.view) + 1) % VIEWS.length]!;
 
 // ───────── box pages ─────────
-const pageScroll = (): number => document.querySelector<HTMLElement>(".box-page")?.scrollTop ?? 0;
-
-/** Open a box full size (and highlight it in every view). From a box page, "back" returns to that page. */
+/** Open a box full size (and highlight it in every view). "back" always closes it, to the view underneath. */
 export function select(id: string, { center = true, updateHash = true, term = "" } = {}): void {
   const n = byId.get(id);
   if (!n) return;
-  const back = state.page === id ? state.back : [...state.back, { boxId: state.page, scroll: state.page ? pageScroll() : 0 }];
   setState({
-    selectedId: id, page: id, back,
+    selectedId: id, page: id,
     question: state.question?.lecKey ? state.question : null, // a question open in the lecture reader stays open underneath
     scroll: scrollTo({ target: "page", top: 0, term }),
   });
@@ -101,23 +94,13 @@ export function select(id: string, { center = true, updateHash = true, term = ""
   if (updateHash) setHash(id);
 }
 
-/** Back: from a question to its box, from a box to the previous one, finally to the view underneath. */
+/** Back: from a question to its box, from a box straight to the view underneath. */
 export function goBack(): void {
   if (state.question && !state.question.lecKey) { closeQuestion(); return; }
-  const prev = state.back.at(-1);
-  if (!state.page || !prev) return;
-  const back = state.back.slice(0, -1);
-  if (prev.boxId) {
-    setState({ page: prev.boxId, selectedId: prev.boxId, back, scroll: scrollTo({ target: "page", top: prev.scroll }) });
-    setHash(prev.boxId);
-  } else {
-    setState({ page: null, back });
-    setHash(viewHash());
-  }
+  if (!state.page) return;
+  setState({ page: null });
+  setHash(viewHash());
 }
-
-/** Where "back" leads, for the back button's label: a box id, or null for the view underneath. */
-export const backTarget = (s: AppState): string | null | undefined => s.back.at(-1)?.boxId;
 
 // ───────── filters ─────────
 /** Toggle one tag; `only`: show just this tag (and colour by its facet). */
@@ -146,7 +129,7 @@ export function openLecture(key: string, { updateHash = true, switchView = true,
   const l = lecByKey.get(key);
   if (!l) return;
   if (switchView && state.view !== "lectures") setView("lectures");
-  else if (switchView && state.page) setState({ page: null, back: [] });
+  else if (switchView && state.page) setState({ page: null });
   setState({ lecTab: l.course, lectureKey: l.key, question: null, scroll: scrollTo({ target: "reader", top, sec }) });
   if (updateHash) setHash(`lec/${l.key}`);
 }
@@ -200,6 +183,6 @@ export function route(): boolean {
   const [id = "", key] = h.split("/");
   if (key && qOwner.has(key)) { openQuestion(key, { updateHash: false }); return true; }
   if (byId.has(id)) { if (state.page !== id) select(id, { center: true, updateHash: false }); return true; }
-  if (!h && state.page) setState({ page: null, back: [] });
+  if (!h && state.page) setState({ page: null });
   return false;
 }

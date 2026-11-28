@@ -1,6 +1,6 @@
 // Per-viewer settings, kept in browser storage (optional: the app works without it).
 
-export const VIEWS = ["map", "lectures"] as const;
+export const VIEWS = ["map", "lectures", "upload"] as const;
 export type View = (typeof VIEWS)[number];
 
 export interface Settings {
