@@ -158,6 +158,12 @@ body {
 .edge-related { fill: none; stroke: var(--mm-muted); stroke-width: 1.2; stroke-dasharray: 5 4; opacity: .3; }
 .arrow-head-dotted { fill: var(--mm-muted); }
 .edge-related.active { stroke: var(--mm-accent); stroke-width: 2; opacity: 1; }
+/* connections between lectures (api/mockBiology.ts): solid = both lectures show it, suggested = dashed */
+.edge-link { stroke: var(--g); stroke-dasharray: none; stroke-width: 1.6; opacity: .45; }
+.edge-link.suggested { stroke-dasharray: 6 5; }
+.edge-link.internal { stroke-width: 1.2; opacity: .35; }
+.edge-link.active { stroke: var(--g); stroke-width: 2.6; opacity: 1; }
+svg:has(.node.selected) .edge-link:not(.active) { opacity: .12; }
 .edge-label { display: none; }
 .edge-label.active { display: inline; fill: var(--mm-accent); font-weight: 600; }
 .edge-label {
@@ -211,6 +217,8 @@ svg.searching .edge, svg.searching .edge-related, svg.searching .edge-label { op
 .sw { background: color-mix(in srgb, var(--g) 12%, var(--surface)); border-color: var(--g); }
 .ln { width: 22px; border-top: 1.5px solid var(--edge); display: inline-block; }
 .ln-dot { border-top-style: dashed; border-color: var(--mm-muted); }
+.ln-link { border-color: var(--t3); border-top-width: 2px; }
+.ln-link.ln-dot { border-color: var(--t3); }
 .cov { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
 /* ───────── panel content ───────── */

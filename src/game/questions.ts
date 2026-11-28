@@ -1,6 +1,8 @@
 import { bloomIndex, type BloomLevel, type Card, type Lecture } from './cards.ts'
 import { databases } from './lectures/databases.ts'
-import { machineLearning } from './lectures/machineLearning.ts'
+import { humanGenomics } from './lectures/humanGenomics.ts'
+import { aiMedicine, i2dl, nlp, softwareEngineering } from './lectures/mockedCourses.ts'
+import { machineLearningLectures } from './lectures/machineLearning.ts'
 
 export {
   BLOOM_LEVELS,
@@ -13,9 +15,29 @@ export {
 } from './cards.ts'
 
 /** All lectures. To add one, create a file in ./lectures and list it here. */
-export const LECTURES: Lecture[] = [databases, machineLearning]
+export const LECTURES: Lecture[] = [
+  ...machineLearningLectures,
+  databases,
+  i2dl,
+  nlp,
+  aiMedicine,
+  softwareEngineering,
+  humanGenomics,
+]
 
 export const lecturesById = new Map(LECTURES.map((l) => [l.id, l]))
+
+/** Every course once, in the order of LECTURES (a course can have several lectures). */
+export const COURSES: string[] = [...new Set(LECTURES.map((l) => l.course))]
+
+/** The lectures of a course, in order. */
+export const lecturesOfCourse = (course: string): Lecture[] => LECTURES.filter((l) => l.course === course)
+
+/** All cards of a course, across its lectures. */
+export const cardsOfCourse = (course: string): Card[] => lecturesOfCourse(course).flatMap((l) => l.cards)
+
+/** The first lecture of a course (what opens when you pick the course). */
+export const firstLectureOf = (course: string): string => lecturesOfCourse(course)[0]?.id ?? LECTURES[0].id
 
 export const cardsById = new Map<string, Card>(LECTURES.flatMap((l) => l.cards.map((c) => [c.id, c])))
 

@@ -189,11 +189,23 @@ interface IntroProps {
   act: Act
 }
 
+/** Mocked: the lecture carousel shows every lecture with at least this many questions. */
+const MOCK_MIN_QUESTIONS = 18
+
 function Intro({ state, lectureId, levels, onLevelsChange, onStart, onResume, act }: IntroProps) {
   const paused = state.phase === 'paused'
   const lecture = getLecture(lectureId)
   const available = lecture.cards.filter((c) => levels.includes(c.bloom)).length
   const sessionSize = Math.min(available, SESSION_SIZE)
+  const courseLectures = LECTURES.filter((l) => l.course === lecture.course)
+  const [lectureIndex, setLectureIndex] = useState(() => Math.max(0, courseLectures.findIndex((l) => l.id === lectureId)))
+
+  const stepLecture = (direction: number) => {
+    if (courseLectures.length === 0) return
+    const nextIndex = (lectureIndex + direction + courseLectures.length) % courseLectures.length
+    setLectureIndex(nextIndex)
+    setCurrentLecture(courseLectures[nextIndex]!.id)
+  }
 
   const toggle = (level: BloomLevel) => {
     const next = levels.includes(level) ? levels.filter((l) => l !== level) : [...levels, level]
@@ -227,25 +239,70 @@ function Intro({ state, lectureId, levels, onLevelsChange, onStart, onResume, ac
         </div>
       )}
 
-      <fieldset className="lecture-picker">
-        <legend>Choose a lecture</legend>
-        <div className="lecture-grid">
-          {LECTURES.map((l) => {
-            const selected = l.id === lectureId
+      <fieldset className="lecture-picker course-picker">
+        <legend>Choose a course</legend>
+        <div className="course-grid">
+          {['Machine Learning', 'I2DL', 'NLP', 'AI in Medicine I', 'Software Engineering', 'Human Genomics'].map((course) => {
+            const selected = course === lecture.course
             return (
               <button
-                key={l.id}
+                key={course}
                 type="button"
-                className={selected ? 'lecture selected' : 'lecture'}
+                className={selected ? 'course-option selected' : 'course-option'}
                 aria-pressed={selected}
-                onClick={() => setCurrentLecture(l.id)}
+                onClick={() => {
+                  if (selected) return
+                  const firstLecture = LECTURES.find((l) => l.course === course)
+                  if (firstLecture) setCurrentLecture(firstLecture.id)
+                }}
               >
-                <span className="lecture-course">{l.course}</span>
-                <strong className="lecture-title">{l.title}</strong>
-                <span className="level-count">{l.cards.length} questions</span>
+                {course}
               </button>
             )
           })}
+        </div>
+      </fieldset>
+
+      <fieldset className="lecture-picker">
+        <legend>Choose a lecture</legend>
+        <div className="lecture-carousel">
+          <button
+            type="button"
+            className="carousel-arrow"
+            aria-label="Previous lecture"
+            onClick={() => stepLecture(-1)}
+            disabled={courseLectures.length < 2}
+          >
+            ←
+          </button>
+          <div className="lecture-carousel-cards">
+            {Array.from({ length: Math.min(2, courseLectures.length) }, (_, offset) => {
+              const index = (lectureIndex + offset) % courseLectures.length
+              const l = courseLectures[index]!
+              const selected = l.id === lectureId
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  className={selected ? 'lecture selected' : 'lecture'}
+                  aria-pressed={selected}
+                  onClick={() => setCurrentLecture(l.id)}
+                >
+                  <strong className="lecture-title">{l.title}</strong>
+                  <span className="level-count">{Math.max(MOCK_MIN_QUESTIONS, l.cards.length)} questions</span>
+                </button>
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            className="carousel-arrow"
+            aria-label="Next lecture"
+            onClick={() => stepLecture(1)}
+            disabled={courseLectures.length < 2}
+          >
+            →
+          </button>
         </div>
       </fieldset>
 

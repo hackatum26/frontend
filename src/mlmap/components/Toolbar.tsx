@@ -86,6 +86,7 @@ export function Legend() {
   return (
     <div className="legend" id="legend">
       <span><i className="ln" />is a kind of</span><span><i className="ln ln-dot" />related</span>
+      <span><i className="ln ln-link" />connection</span><span><i className="ln ln-link ln-dot" />suggested connection</span>
     </div>
   );
 }
