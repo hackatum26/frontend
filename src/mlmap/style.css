@@ -73,7 +73,7 @@ body {
   flex-wrap: wrap;
 }
 .title { font-size: 16px; font-weight: 650; margin: 0; white-space: nowrap; display: flex; align-items: center; }
-.title img { height: 28px; width: auto; display: block; }
+.title img { height: 36px; width: auto; display: block; }
 .search { flex: 1; min-width: 160px; max-width: 420px; }
 .search input {
   width: 100%;
