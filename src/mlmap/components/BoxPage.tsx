@@ -13,7 +13,7 @@ import { BoxChips, Chips, Html, ItemList, Rich, Section, TopicBlock, onRichClick
 import { Question } from "./Question";
 
 const GROUP_LABELS: Record<string, string> = { root: "", cml: "Classical ML", dl: "Neural Networks", rl: "Reinforcement Learning", con: "Concept" };
-const VIEW_NAMES: Record<string, string> = { map: "Map", matrix: "Concepts", lectures: "Lectures" };
+const VIEW_NAMES: Record<string, string> = { map: "Map", lectures: "Lectures" };
 
 export function BoxPage() {
   const page = useStore((s) => s.page);
@@ -164,7 +164,7 @@ function Hint() {
       Click a box to open it full size; <kbd>Esc</kbd> or the back button returns to where you were. On the map, drag to pan, scroll or pinch to zoom.{" "}
       <kbd>/</kbd> search · <kbd>F</kbd> fit.<br />
       The map shows the lineage of models. Learning setup, task and data type are tags: filter and colour by them in the bar above the map.
-      The <b>Concepts</b> view shows which model uses which concept; the <b>Lectures</b> view follows the courses lecture by lecture, with the explanations, exercises and exam questions of each (<kbd>V</kbd> switches views).<br />
+      The <b>Lectures</b> view follows the courses lecture by lecture, with the explanations, exercises and exam questions of each (<kbd>V</kbd> switches views).<br />
       Dots on a box show which course covers it:{" "}
       {COURSES.map((c, i) => <span key={c.id}>{i > 0 && ", "}<span style={{ color: `var(--${c.id})` }}>●</span> {c.title}</span>)}.<br />
       Click ❓ to open an exam question; <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>A</kbd> shows the answer.<br />

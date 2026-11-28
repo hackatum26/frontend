@@ -1,13 +1,30 @@
-import { StrictMode } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { HashRouter } from 'react-router'
+import { BrowserRouter } from 'react-router'
+import { getMapData } from '@/api/client'
+import 'katex/dist/katex.min.css'
 import './index.css'
-import App from './App.tsx'
+import './mlmap/style.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <HashRouter>
-      <App />
-    </HashRouter>
-  </StrictMode>,
-)
+const el = document.getElementById('root')!
+
+// src/mlmap/data.ts derives the whole model from window.MAP_DATA at module scope,
+// so the feature is imported only once the data is there.
+// No StrictMode: map.ts builds the SVG imperatively and must not mount twice.
+getMapData()
+  .then(async (data) => {
+    window.MAP_DATA = data
+    const [{ default: App }, { initGlossary }, { route }] = await Promise.all([
+      import('./App'),
+      import('./mlmap/glossary'),
+      import('./mlmap/store'),
+    ])
+    initGlossary()
+    const root = createRoot(el)
+    flushSync(() => root.render(<BrowserRouter><App /></BrowserRouter>)) // sync, so route() below can scroll and reveal
+    route()
+    window.addEventListener('hashchange', () => { route() })
+  })
+  .catch((err: unknown) => {
+    el.textContent = `Could not load public/data/map-data.json: ${String(err)}`
+  })

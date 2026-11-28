@@ -6,7 +6,6 @@ import { closeQuestion, getState, goBack, nextView, setState, setView, stepQuest
 import { BoxPage } from "./BoxPage";
 import { Lectures } from "./Lectures";
 import { MapView } from "./MapView";
-import { Matrix } from "./Matrix";
 import { Filterbar, Legend, MatchCount, Topbar } from "./Toolbar";
 
 export function MlMap() {
@@ -45,7 +44,6 @@ export function MlMap() {
       <Filterbar />
       <main className="layout">
         <section className="canvas-wrap" id="canvas-wrap">
-          <Matrix />
           <Lectures />
           <MatchCount />
           <MapView />

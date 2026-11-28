@@ -10,7 +10,6 @@ import { clearFilters, select, setFilter, setState, setView, useStore } from "..
 
 const VIEW_LABELS: Record<View, [string, string]> = {
   map: ["Map", "Lineage map (V)"],
-  matrix: ["Concepts", "Which model uses which concept (V)"],
   lectures: ["Lectures", "The courses lecture by lecture (V)"],
 };
 
@@ -114,14 +113,6 @@ export function Legend() {
   const view = useStore((s) => s.view);
   const colorBy = useStore((s) => s.colorBy);
   if (view === "lectures") return null;
-  if (view === "matrix") {
-    return (
-      <div className="legend right" id="legend">
-        <span><b className="mx-dot">●</b>uses</span><span><b className="mx-dot inh">○</b>inherited from its family</span>
-        <span>click a row or column header to open it</span><span>{STAR_LEGEND}</span>
-      </div>
-    );
-  }
   const facet = FACETS.find((f) => f.id === colorBy);
   return (
     <div className="legend" id="legend">
