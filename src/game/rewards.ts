@@ -43,6 +43,17 @@ export function addPoints(points: number): void {
   commit({ ...rewards, earned: rewards.earned + points })
 }
 
+/** Spends points (e.g. in the Market). Returns false if there aren't enough. */
+export function spendPoints(points: number): boolean {
+  if (balanceOf(rewards) < points) return false
+  commit({ ...rewards, spent: rewards.spent + points })
+  return true
+}
+
+export function getRewards(): Rewards {
+  return rewards
+}
+
 /** Pays for a pack and switches to it. Returns false if there aren't enough points. */
 export function buyPack(id: string): boolean {
   const pack = packsById.get(id)

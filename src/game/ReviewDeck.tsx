@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
 import { LECTURES, bloomIndex, cardsById, getLecture, type Card } from './questions.ts'
-import { recordResult, resetProgress, statusOf, useProgress, type CardStatus } from './progress.ts'
+import {
+  REVIEW_DAYS,
+  needsPractice,
+  recordResult,
+  resetProgress,
+  reviewText,
+  statusOf,
+  useProgress,
+  type CardStatus,
+} from './progress.ts'
 import { setCurrentLecture, useCurrentLecture } from './currentLecture.ts'
 import Mascot from './Mascot.tsx'
 import { mascotLine, type Mood } from './mascotLines.ts'
@@ -13,6 +22,7 @@ type Filter = 'all' | CardStatus
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'wrong', label: 'Wrong' },
+  { id: 'due', label: 'Due for review' },
   { id: 'correct', label: 'Correct' },
   { id: 'new', label: 'Not seen yet' },
 ]
@@ -20,6 +30,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 const STATUS_LABEL: Record<CardStatus, string> = {
   correct: 'Correct',
   wrong: 'Wrong',
+  due: 'Due',
   new: 'New',
 }
 
@@ -40,17 +51,17 @@ export default function ReviewDeck() {
 
   const withStatus = cards.map((card) => ({ card, status: statusOf(progress, card.id) }))
   const count = (s: CardStatus) => withStatus.filter((c) => c.status === s).length
-  const wrong = withStatus.filter((c) => c.status === 'wrong').map((c) => c.card)
+  const toPractice = withStatus.filter((c) => needsPractice(c.status)).map((c) => c.card)
   const shown = withStatus.filter((c) => filter === 'all' || c.status === filter)
   const seen = cards.length - count('new')
 
   let mood: Mood = 'idle'
   let message = `Play a ${lecture.course} lesson in the Quiz tab, and your results will show up here.`
-  if (wrong.length > 0) {
-    message = `${wrong.length} ${wrong.length === 1 ? 'card needs' : 'cards need'} some practice. Let’s fix that!`
+  if (toPractice.length > 0) {
+    message = `${toPractice.length} ${toPractice.length === 1 ? 'card needs' : 'cards need'} practice or a review. Let’s go!`
   } else if (seen > 0) {
     mood = 'happy'
-    message = 'No wrong cards. You’re all caught up!'
+    message = 'Nothing wrong or due. You’re all caught up!'
   }
 
   const resetLecture = () => {
@@ -62,7 +73,7 @@ export default function ReviewDeck() {
     <section className="game deck">
       <div className="lecture-tabs" role="group" aria-label="Lecture">
         {LECTURES.map((l) => {
-          const wrongInLecture = l.cards.filter((c) => statusOf(progress, c.id) === 'wrong').length
+          const wrongInLecture = l.cards.filter((c) => needsPractice(statusOf(progress, c.id))).length
           return (
             <button
               key={l.id}
@@ -76,7 +87,7 @@ export default function ReviewDeck() {
             >
               {l.course}
               {wrongInLecture > 0 && (
-                <span className="chip-count chip-wrong" aria-label={`${wrongInLecture} wrong`}>
+                <span className="chip-count chip-wrong" aria-label={`${wrongInLecture} to practice`}>
                   {wrongInLecture}
                 </span>
               )}
@@ -98,6 +109,10 @@ export default function ReviewDeck() {
           <span className="value">{count('correct')}</span>
           <span className="label">correct</span>
         </div>
+        <div className="deck-count due">
+          <span className="value">{count('due')}</span>
+          <span className="label">due for review</span>
+        </div>
         <div className="deck-count bad">
           <span className="value">{count('wrong')}</span>
           <span className="label">wrong</span>
@@ -108,14 +123,19 @@ export default function ReviewDeck() {
         </div>
       </div>
 
+      <p className="repetition-note">
+        🔁 Learning a card once isn’t enough. Every card you know comes back for a review. Due
+        cards are expired products in your <a href="#market">Market</a>.
+      </p>
+
       <div className="deck-actions">
         <button
           type="button"
           className="btn btn-danger btn-large"
-          disabled={wrong.length === 0}
-          onClick={() => setPracticeIds([...wrong].sort(byBloom).map((c) => c.id))}
+          disabled={toPractice.length === 0}
+          onClick={() => setPracticeIds([...toPractice].sort(byBloom).map((c) => c.id))}
         >
-          Practice wrong cards ({wrong.length})
+          Practice wrong &amp; due cards ({toPractice.length})
         </button>
         <button
           type="button"
@@ -159,6 +179,8 @@ export default function ReviewDeck() {
                 {stats && (
                   <p className="deck-card-stats">
                     ✓ {stats.correct} right · ✗ {stats.wrong} wrong
+                    {stats.status === 'correct' &&
+                      (status === 'due' ? ' · 🕒 review due now' : ` · next review ${reviewText(stats)}`)}
                   </p>
                 )}
               </div>
@@ -183,8 +205,8 @@ type Rating = 'again' | 'hard' | 'good' | 'easy'
 const RATINGS: { rating: Rating; label: string; hint: string }[] = [
   { rating: 'again', label: 'Again', hint: 'see it again soon' },
   { rating: 'hard', label: 'Hard', hint: 'end of the deck' },
-  { rating: 'good', label: 'Good', hint: 'learned' },
-  { rating: 'easy', label: 'Easy', hint: 'learned' },
+  { rating: 'good', label: 'Good', hint: 'review later' },
+  { rating: 'easy', label: 'Easy', hint: 'review much later' },
 ]
 
 /** How many cards later an "Again" card comes back. */
@@ -212,7 +234,7 @@ function Practice({ ids, onExit }: { ids: string[]; onExit: () => void }) {
       rest.push(current)
       setReaction({ mood: 'idle', message: 'Almost! It comes back at the end of the deck.' })
     } else {
-      recordResult(current, true)
+      recordResult(current, true, rating === 'easy' ? 2 : 1)
       setReaction({ mood: 'happy', message: mascotLine('happy', seed) })
     }
     setRatings(seed)

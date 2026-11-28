@@ -116,3 +116,12 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.pack-bonus {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--good-bg);
+  color: var(--good);
+  font-size: 14px;
+  font-weight: 700;
+}

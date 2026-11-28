@@ -3,7 +3,9 @@ import Home from './Home.tsx'
 import LectureGame from './game/LectureGame.tsx'
 import ReviewDeck from './game/ReviewDeck.tsx'
 import MascotShop from './game/MascotShop.tsx'
-import { useProgress } from './game/progress.ts'
+import MarketView from './game/market/MarketView.tsx'
+import LeaderboardView from './game/market/LeaderboardView.tsx'
+import { needsPractice, statusOf, useProgress } from './game/progress.ts'
 import { balanceOf, useRewards } from './game/rewards.ts'
 import './App.css'
 
@@ -11,6 +13,8 @@ const TABS = [
   { id: 'home', label: 'Home' },
   { id: 'quiz', label: 'Quiz' },
   { id: 'cards', label: 'My Cards' },
+  { id: 'market', label: 'Market' },
+  { id: 'leaderboard', label: 'Leaderboard' },
   { id: 'mascots', label: 'Mascots' },
 ] as const
 
@@ -24,7 +28,8 @@ function readTab(): TabId {
 function App() {
   const [tab, setTab] = useState<TabId>(readTab)
   const progress = useProgress()
-  const wrongCount = Object.values(progress).filter((p) => p.status === 'wrong').length
+  // Wrong and due cards: everything waiting to be practiced.
+  const wrongCount = Object.keys(progress).filter((id) => needsPractice(statusOf(progress, id))).length
   const balance = balanceOf(useRewards())
 
   useEffect(() => {
@@ -45,7 +50,7 @@ function App() {
           >
             {t.label}
             {t.id === 'cards' && wrongCount > 0 && (
-              <span className="tab-badge" aria-label={`${wrongCount} cards to practice`}>
+              <span className="tab-badge" aria-label={`${wrongCount} cards to practice or review`}>
                 {wrongCount}
               </span>
             )}
@@ -60,6 +65,8 @@ function App() {
       {tab === 'home' && <Home />}
       {tab === 'quiz' && <LectureGame />}
       {tab === 'cards' && <ReviewDeck />}
+      {tab === 'market' && <MarketView />}
+      {tab === 'leaderboard' && <LeaderboardView />}
       {tab === 'mascots' && <MascotShop />}
     </>
   )

@@ -66,6 +66,9 @@ export default function MascotShop() {
               </div>
               <h2>{pack.name}</h2>
               <p className="pack-desc">{pack.description}</p>
+              <p className="pack-bonus">
+                🏪 As a Market manager: +{Math.round(pack.managerBonus * 100)}% store revenue
+              </p>
 
               {active && <span className="pack-status">✓ Your mascot</span>}
               {owned && !active && (
