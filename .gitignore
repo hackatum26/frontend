@@ -26,3 +26,6 @@ dist-ssr
 
 .direnv/*
 .devenv/*
+
+# Local wiki database dumps, not committed
+/wiki-dump-*/

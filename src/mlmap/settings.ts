@@ -18,6 +18,9 @@ function load(): Settings {
   try {
     const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") } as Settings;
     if (!VIEWS.includes(s.view)) s.view = DEFAULTS.view;
+    // ?view=map|lectures|upload opens that view (used by the live app frames in /pitch).
+    const asked = new URLSearchParams(location.search).get("view") as View | null;
+    if (asked && VIEWS.includes(asked)) s.view = asked;
     return s;
   } catch {
     return { ...DEFAULTS };

@@ -1,0 +1,185 @@
+/* The pitch deck (/pitch). Everything is scoped under .pitch; sizes are in px on the 1920×1080 stage. */
+
+.pitch {
+  --p-ink: #111A2E;
+  --p-ink-2: #1B2742;
+  --p-line-dark: #2C3A5E;
+  --p-paper: #F7F5F0;
+  --p-paper-2: #ECE9E1;
+  --p-paper-3: #E2DED4;
+  --p-card: #FDFCF9;
+  --p-slate: #4F5A70;
+  --p-light: #EEF1F8;
+  --p-light-soft: #AEB9D3;
+  --p-accent: #3D5BE0;
+  --p-accent-light: #93A8FF;
+  --p-accent-tint: #DDE3FB;
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #0B1120;
+  font-family: 'Inter', Arial, sans-serif;
+  color: var(--p-ink);
+}
+
+.pitch .stage { position: absolute; left: 50%; top: 50%; transform-origin: center; }
+
+/* ---------- slide ---------- */
+.pitch .slide {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 128px;
+  display: flex;
+  flex-direction: column;
+  background: var(--p-paper);
+  color: var(--p-ink);
+  font-size: 32px;
+}
+.pitch .slide[hidden] { display: none; }
+.pitch .slide.dark { background: var(--p-ink); color: var(--p-light); }
+.pitch .slide.accent { background: var(--p-accent); color: var(--p-paper); }
+
+.pitch h1, .pitch h2, .pitch h3 { font-family: 'Space Grotesk', Arial, sans-serif; margin: 0; }
+.pitch h1 { font-size: 120px; font-weight: 700; line-height: 1; letter-spacing: -3px; }
+.pitch h2 { font-size: 72px; font-weight: 600; line-height: 1.08; letter-spacing: -1.5px; }
+.pitch h3 { font-size: 44px; font-weight: 600; line-height: 1.15; letter-spacing: -0.5px; }
+.pitch p { margin: 0; }
+.pitch svg { display: block; }
+
+.pitch .eyebrow { font-size: 24px; font-weight: 700; letter-spacing: 3px; color: var(--p-accent); margin-bottom: 28px; }
+.pitch .dark .eyebrow { color: var(--p-accent-light); }
+.pitch .accent .eyebrow { color: #D7DEFF; }
+.pitch .lede { font-size: 32px; line-height: 1.45; color: var(--p-slate); margin-top: 32px; }
+.pitch .dark .lede { color: var(--p-light-soft); }
+
+.pitch .split { display: flex; gap: 64px; align-items: center; flex: 1; }
+.pitch .copy { width: 560px; flex: none; display: flex; flex-direction: column; }
+
+/* ---------- motion (replays each time a slide is shown) ---------- */
+@keyframes pitch-rise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes pitch-fade { from { opacity: 0; } }
+@keyframes pitch-pop { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+.pitch .in { animation: pitch-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 140ms); }
+.pitch .fade-in { animation: pitch-fade 700ms ease-out both; animation-delay: calc(var(--i, 0) * 140ms); }
+.pitch .pop { animation: pitch-pop 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 140ms); }
+@media (prefers-reduced-motion: reduce) {
+  .pitch .in, .pitch .fade-in, .pitch .pop, .pitch .net-dim, .pitch .net-hot, .pitch .net-nodes { animation: none; }
+}
+
+/* ---------- cover ---------- */
+.pitch .cover { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.pitch .cover-net { position: absolute; left: 872px; top: 0; width: 792px; height: 824px; }
+.pitch .net-nodes { animation: pitch-fade 900ms ease-out both; }
+.pitch .net-hot { animation: pitch-fade 900ms ease-out 400ms both; }
+.pitch .net-dim { animation: pitch-fade 900ms ease-out 700ms both; }
+.pitch .cover-copy { position: relative; width: 1240px; display: flex; flex-direction: column; }
+.pitch .cover-copy .lede { width: 820px; margin-top: 48px; }
+
+/* ---------- problem ---------- */
+.pitch .stack { position: relative; width: 1040px; height: 720px; flex: none; }
+.pitch .sheet { position: absolute; box-sizing: border-box; left: 140px; top: 90px; width: 760px; height: 540px; border-radius: 28px; }
+.pitch .sheet-back2 { background: var(--p-paper-3); transform: rotate(5deg); }
+.pitch .sheet-back1 { background: var(--p-paper-2); transform: rotate(-4deg); }
+.pitch .sheet-front {
+  background: var(--p-card); border: 2px solid var(--p-paper-3); box-shadow: 0 30px 60px rgba(17, 26, 46, 0.12);
+  padding: 56px; display: flex; flex-direction: column; gap: 22px;
+}
+.pitch .sheet-top { display: flex; justify-content: space-between; font-size: 24px; font-weight: 600; color: var(--p-slate); }
+.pitch .sheet-front h3 { margin-bottom: 8px; }
+.pitch .bar { height: 18px; border-radius: 9px; background: var(--p-paper-2); }
+.pitch .progress { margin-top: auto; height: 14px; border-radius: 7px; background: var(--p-paper-2); overflow: hidden; }
+.pitch .progress > div { width: 69%; height: 100%; background: var(--p-accent); }
+.pitch .tag { position: absolute; font-size: 28px; font-weight: 700; padding: 16px 28px; border-radius: 40px; white-space: nowrap; }
+.pitch .tag-dark { background: var(--p-ink); color: var(--p-light); }
+.pitch .tag-accent { background: var(--p-accent); color: var(--p-paper); }
+
+/* ---------- solution ---------- */
+.pitch .wide { width: 1320px; }
+.pitch .trio { display: flex; gap: 40px; margin-top: auto; }
+.pitch .feature { flex: 1; background: var(--p-paper-2); border-radius: 28px; padding: 48px; display: flex; flex-direction: column; gap: 28px; }
+.pitch .badge { width: 104px; height: 104px; border-radius: 52px; background: var(--p-accent-tint); display: flex; align-items: center; justify-content: center; color: var(--p-accent); }
+.pitch .badge svg { width: 52px; height: 52px; }
+.pitch .num { font-size: 24px; font-weight: 700; letter-spacing: 3px; color: var(--p-accent); }
+
+/* ---------- live app frame ---------- */
+.pitch .live {
+  flex: none; width: 1040px; height: 760px; box-sizing: border-box;
+  display: flex; flex-direction: column;
+  border-radius: 24px; overflow: hidden;
+  background: #FFFFFF; border: 2px solid var(--p-paper-3);
+  box-shadow: 0 30px 80px rgba(8, 12, 24, 0.35);
+}
+.pitch .dark .live { border-color: var(--p-line-dark); }
+.pitch .live-bar {
+  flex: none; height: 52px; display: flex; align-items: center; gap: 18px; padding: 0 20px;
+  background: var(--p-paper-2); color: var(--p-slate); font-size: 20px;
+}
+.pitch .live-dots { display: flex; gap: 8px; }
+.pitch .live-dots i { width: 14px; height: 14px; border-radius: 7px; background: var(--p-paper-3); }
+.pitch .live-url { flex: 1; background: var(--p-card); border-radius: 10px; padding: 6px 16px; font-family: ui-monospace, Menlo, monospace; font-size: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pitch .live-reset { border: 0; background: transparent; color: var(--p-slate); font-size: 26px; cursor: pointer; padding: 0 4px; }
+.pitch .live-reset:hover { color: var(--p-accent); }
+.pitch .live-badge { font-size: 18px; font-weight: 700; color: var(--p-paper); background: var(--p-accent); padding: 4px 12px; border-radius: 14px; }
+/* The app runs at 1439×978 css px and is scaled by 0.72 into the 1036×704 frame. */
+.pitch .live-view { position: relative; flex: 1; overflow: hidden; background: #FFFFFF; }
+.pitch .live-view iframe {
+  position: absolute; left: 0; top: 0; border: 0;
+  width: 1439px; height: 978px;
+  transform: scale(0.72); transform-origin: 0 0;
+}
+
+.pitch .mini-hud { display: flex; gap: 16px; margin-top: 48px; }
+.pitch .mini-hud span {
+  display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 32px;
+  background: var(--p-ink-2); border: 2px solid var(--p-line-dark); font-size: 24px; font-weight: 700; color: var(--p-light);
+}
+.pitch .mini-hud svg { width: 26px; height: 26px; color: var(--p-accent-light); }
+
+/* ---------- engine ---------- */
+.pitch .pipe { position: relative; width: 1664px; height: 600px; margin-top: 56px; }
+.pitch .pipe-lines { position: absolute; inset: 0; width: 1664px; height: 600px; }
+.pitch .node {
+  position: absolute; box-sizing: border-box; background: var(--p-paper); color: var(--p-ink);
+  border-radius: 28px; padding: 32px 36px; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 20px 50px rgba(17, 26, 46, 0.25);
+}
+.pitch .node > svg { width: 48px; height: 48px; color: var(--p-accent); flex: none; }
+.pitch .node h3 { font-size: 36px; }
+.pitch .node-sub { font-size: 24px; color: var(--p-slate); }
+.pitch .agents { background: var(--p-ink); color: var(--p-light); box-shadow: 0 0 80px rgba(215, 222, 255, 0.45); justify-content: center; }
+.pitch .agents > svg { width: 64px; height: 64px; color: var(--p-accent-light); }
+.pitch .agents h3 { font-size: 52px; }
+.pitch .agents .node-sub { font-size: 28px; color: var(--p-light-soft); }
+.pitch .out { flex-direction: row; align-items: center; gap: 24px; padding: 28px 36px; }
+.pitch .out h3 { font-size: 34px; }
+
+/* ---------- value ---------- */
+.pitch .values { display: flex; gap: 40px; margin-top: 72px; }
+.pitch .value { flex: 1; border-top: 4px solid var(--p-accent); padding-top: 36px; display: flex; flex-direction: column; gap: 24px; }
+.pitch .value svg { width: 56px; height: 56px; color: var(--p-accent); }
+.pitch .cta { margin-top: auto; background: var(--p-ink); border-radius: 32px; padding: 44px 56px; display: flex; justify-content: space-between; align-items: center; }
+.pitch .cta-text { display: flex; align-items: center; gap: 16px; font-size: 32px; font-weight: 600; color: var(--p-light); }
+.pitch .cta-text svg { width: 36px; height: 36px; color: var(--p-accent-light); }
+.pitch .cta-pill { font-size: 32px; font-weight: 700; color: var(--p-paper); background: var(--p-accent); padding: 20px 40px; border-radius: 48px; }
+
+/* ---------- presenter controls (outside the stage, not scaled) ---------- */
+.pitch-nav {
+  position: fixed; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px;
+  padding: 6px; border-radius: 12px; background: rgba(17, 26, 46, 0.55); color: #EEF1F8;
+  font: 600 13px/1 'Inter', Arial, sans-serif; opacity: 0.35; transition: opacity 0.2s;
+}
+.pitch-nav:hover, .pitch-nav:focus-within { opacity: 1; }
+.pitch-nav span { padding: 0 6px; font-variant-numeric: tabular-nums; }
+.pitch-nav button {
+  border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.12); color: inherit; font: inherit;
+}
+.pitch-nav button:disabled { opacity: 0.4; cursor: default; }
+.pitch-nav button[aria-pressed='true'] { background: #3D5BE0; }
+.pitch-notes {
+  position: fixed; left: 16px; right: 16px; bottom: 64px; max-width: 900px; margin: 0 auto;
+  padding: 16px 20px; border-radius: 12px; background: rgba(11, 17, 32, 0.92); color: #EEF1F8;
+  font: 400 16px/1.5 'Inter', Arial, sans-serif; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+}
