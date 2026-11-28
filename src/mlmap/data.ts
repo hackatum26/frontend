@@ -91,7 +91,7 @@ export function familyOf(n: Box): Box | null {
   const chain = [...ancestors(n), n].filter((b) => !roots.includes(b));
   return chain[0] ?? null;
 }
-const familyColorOf = new Map(FAMILIES.map((f, i) => [f.id, tone(i)]));
+const familyColorOf = new Map(FAMILIES.map((f, i) => [f.id, tone(f.tone ? f.tone - 1 : i)]));
 /** A box's colour: by family, or the fixed concept / root colour for those structural kinds. */
 export function familyColor(n: Box): string {
   if (roots.includes(n)) return "var(--root)";

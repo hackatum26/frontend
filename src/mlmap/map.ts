@@ -21,7 +21,7 @@ const PAD_Y = 9;             // vertical padding inside a box
 const FONT = '550 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 /** Box scale per depth, clamped at the last entry: the field root and the top-level topics read when
  *  zoomed out, and even the deepest, most numerous level is a clear 15% above the old fixed size. */
-const DEPTH_SCALE = [2.2, 1.8, 1.4, 1.15];
+const DEPTH_SCALE = [2.6, 2.2, 1.8, 1.4, 1.15];
 const scaleOf = (depth: number): number => DEPTH_SCALE[Math.min(depth, DEPTH_SCALE.length - 1)]!;
 
 // ───────── forces ─────────
@@ -33,7 +33,7 @@ const ROW_GAP = 64;          // free space kept between two rows (y is pinned, n
 // vertical list, and those lists are packed into columns under the depth STACK_FROM-1 box that owns
 // them: the deep levels hold far too many boxes to sit side by side, and stacking keeps each leaf
 // cluster together and compact instead of smearing it across one enormous row.
-const STACK_FROM = 3;
+const STACK_FROM = 4;
 const STACK_GAP = 10;        // vertical gap between stacked boxes
 const STACK_INDENT = 26;     // indentation per level in a stacked list
 const STACK_TRUNK = 10;      // x offset of the trunk line a column's items hang off
@@ -44,7 +44,7 @@ const LINK_K = 0.25;         // spring pulling a child's x toward its parent's x
 const FAMILY_K = 0.05;       // weak extra pull toward the top-level family's x — a long-range anchor so a
                               // deep box can't drift under a different family while its chain of parent
                               // springs is still converging, which would read as nesting under the wrong box
-const BRANCH_K = 0.09;       // tighter pull toward the depth-2 branch's x — keeps a branch's own depth
+const BRANCH_K = 0.09;       // tighter pull toward the depth STACK_FROM-1 branch's x — keeps a branch's own depth
                               // 3+ subtree clustered, so two sibling branches don't interleave
 const BRANCH_GAP = 70;       // extra collision margin between depth-3+ boxes from different branches
 const BRANCH_REPEL_MULT = 3; // repulsion multiplier for the same cross-branch pairs
@@ -80,7 +80,7 @@ interface Geo {
   effW: number;              // horizontal footprint used for packing and sibling spacing: the box
                               // itself, its list, or its whole column block, whichever applies
   fg: Geo | null;            // top-level family (null for a root/family itself) — an anchor against drift
-  bg: Geo | null;            // depth-2 branch ancestor (null at depth ≤ 2) — keeps sibling branches apart
+  bg: Geo | null;            // depth STACK_FROM-1 branch ancestor (null above that depth) — keeps sibling branches apart
   pinned: boolean;           // the primary root stays at the origin, so the cloud cannot drift
   vis: boolean;              // taking part in the layout at the current level of detail
   lines: string[];           // wrapped label
@@ -144,9 +144,9 @@ function measureAll(): void {
     g.pg = g.node.parent ? geo.get(byId.get(g.node.parent)!) ?? null : null;
     const fam = familyOf(g.node);
     g.fg = fam ? geo.get(fam) ?? null : null;
-    // depth-2 branch ancestor — `all` is depth-ascending, so a depth-3+ node's parent already has its
+    // depth STACK_FROM-1 branch ancestor — `all` is depth-ascending, so a deeper node's parent already has its
     // own `bg` resolved by the time we get here
-    g.bg = g.depth <= 2 ? null : g.depth === 3 ? g.pg : (g.pg?.bg ?? null);
+    g.bg = g.depth < STACK_FROM ? null : g.depth === STACK_FROM ? g.pg : (g.pg?.bg ?? null);
   }
 
 
@@ -476,25 +476,51 @@ function renderEdges(): void {
 
 /** Dotted "related" edges: box edge → box edge, bowed curve with an optional label. */
 function renderRelated(): void {
+  // a connection to a box the level of detail hides lands on its nearest visible ancestor instead
+  const shown = (g: Geo | undefined): Geo | undefined => { while (g && !g.vis) g = g.pg ?? undefined; return g; };
+  const drawn = new Set<string>();
   for (const r of RELATED) {
     const a = byId.get(r.from), b = byId.get(r.to);
     if (!a || !b) continue;
-    const ga = geo.get(a), gb = geo.get(b);
+    let ga = geo.get(a), gb = geo.get(b);
+    if (r.kind && r.kind !== "internal") {
+      ga = shown(ga); gb = shown(gb);
+      if (!ga || !gb || ga === gb) continue;
+      const pair = `${ga.node.id}>${gb.node.id}`;
+      if (drawn.has(pair)) continue;   // several hidden targets under one box: one line
+      drawn.add(pair);
+    }
     if (!ga?.vis || !gb?.vis) continue;
     // boxes almost on top of each other: route out to the right so curve and label don't cover them
     const sameColumn = Math.abs(ga.x - gb.x) < (ga.w + gb.w) / 2;
-    const p1: Anchor = sameColumn ? { x: ga.x + ga.w / 2 + 2, y: ga.y, nx: 1, ny: 0 } : anchor(ga, gb);
-    const p2: Anchor = sameColumn ? { x: gb.x + gb.w / 2 + 2, y: gb.y, nx: 1, ny: 0 } : anchor(gb, ga);
+    // a connection between two boxes of one row: arc below the row instead of running through its boxes
+    const sameRow = !!r.kind && !sameColumn && Math.abs(ga.y - gb.y) < (ga.h + gb.h) / 2;
+    const below = (g: Geo): Anchor => ({ x: g.x, y: g.y + g.h / 2 + 2, nx: 0, ny: 1 });
+    const p1: Anchor = sameColumn ? { x: ga.x + ga.w / 2 + 2, y: ga.y, nx: 1, ny: 0 } : sameRow ? below(ga) : anchor(ga, gb);
+    const p2: Anchor = sameColumn ? { x: gb.x + gb.w / 2 + 2, y: gb.y, nx: 1, ny: 0 } : sameRow ? below(gb) : anchor(gb, ga);
     const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-    const k = sameColumn ? 24 + dist * 0.25 : Math.max(40, dist * 0.3);
+    const k = sameColumn ? 24 + dist * 0.25 : sameRow ? Math.min(600, 40 + dist * 0.2) : Math.max(40, dist * 0.3);
     const c1 = { x: p1.x + p1.nx * k, y: p1.y + p1.ny * k }, c2 = { x: p2.x + p2.nx * k, y: p2.y + p2.ny * k };
     const ids = { "data-a": a.id, "data-b": b.id };
     const active = selectedNow === a.id || selectedNow === b.id;
     const cls = (base: string) => (active ? `${base} active` : base);
+    const d = `M${p1.x.toFixed(1)},${p1.y.toFixed(1)} C${c1.x.toFixed(1)},${c1.y.toFixed(1)} ${c2.x.toFixed(1)},${c2.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    if (!r.kind) {
+      svgEl("path", { d, class: cls("edge-related"), "marker-end": "url(#arrow-dotted)", ...ids }, relLayer);
+      continue;
+    }
+    // a connection (solid / suggested / internal), in the colour of the box it starts from
     svgEl("path", {
-      d: `M${p1.x.toFixed(1)},${p1.y.toFixed(1)} C${c1.x.toFixed(1)},${c1.y.toFixed(1)} ${c2.x.toFixed(1)},${c2.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`,
-      class: cls("edge-related"), "marker-end": "url(#arrow-dotted)", ...ids,
+      d, class: cls(`edge-related edge-link ${r.kind}`), "marker-end": "url(#arrow-link)",
+      style: `--g:${familyColor(a)}`, ...ids,
     }, relLayer);
+    // the label sits at the curve's midpoint (cubic Bézier at t = ½) and shows while one of its ends is
+    // selected; a line rerouted to an ancestor has none, since several of those share one arc
+    if (r.label && ga.node === a && gb.node === b) {
+      const mx = (p1.x + 3 * c1.x + 3 * c2.x + p2.x) / 8, my = (p1.y + 3 * c1.y + 3 * c2.y + p2.y) / 8;
+      svgEl("text", { x: mx, y: my, "text-anchor": "middle", class: cls("edge-label"), ...ids }, labelLayer)
+        .textContent = (r.kind === "suggested" ? "suggested: " : "") + r.label;
+    }
   }
 }
 
@@ -618,31 +644,32 @@ export function paintTags(facetId: string | null): void {
 }
 
 // ───────── level of detail ─────────
-// k at which depth 2, 3, 4, 5 join the layout; depth 0-1 (roots, top-level families) always show,
+// k at which depth 3, 4, 5, 6 join the layout; depth 0-ALWAYS always show,
 // deep zoom shows all. Hidden boxes take part in no force, so a level collapses the cloud instead
 // of leaving a hole where its boxes used to sit.
 const LOD_THRESHOLDS = [0.4, 0.65, 1.0, 1.4];
+const ALWAYS = 2;            // depths 0..ALWAYS (STEM, the fields, their top-level topics) always show
 const HYST = 0.92;           // a level is kept until k drops this far below the threshold that opened it
-let level = 1;
+let level = ALWAYS;
 
 function levelFor(k: number, cur: number): number {
-  let d = 1;
+  let d = ALWAYS;
   for (const t of LOD_THRESHOLDS) { if (k >= (d < cur ? t * HYST : t)) d++; else break; }
-  return d > LOD_THRESHOLDS.length ? Infinity : d;
+  return d >= ALWAYS + LOD_THRESHOLDS.length ? Infinity : d;
 }
 /** Same ladder, no hysteresis: a pure function of k, used to converge `fit()` without the memory
  *  that makes interactive zoom sticky (which would otherwise make a cold fit() land anywhere). */
 function plainLevelFor(k: number): number {
-  let d = 1;
+  let d = ALWAYS;
   for (const t of LOD_THRESHOLDS) { if (k >= t) d++; else break; }
-  return d > LOD_THRESHOLDS.length ? Infinity : d;
+  return d >= ALWAYS + LOD_THRESHOLDS.length ? Infinity : d;
 }
 /** The discrete levels `fit()` can land on, in order — lets it step one at a time instead of
  *  jumping straight to whatever a first, possibly wild, k implies and overshooting past the level
  *  whose bounds that k is actually consistent with. */
-const LEVELS = [1, 2, 3, 4, Infinity];
+const LEVELS = [...LOD_THRESHOLDS.map((_, i) => ALWAYS + i), Infinity];
 /** k at which a box of this depth is part of the layout. */
-const kForDepth = (depth: number): number => (depth < 2 ? 0 : LOD_THRESHOLDS[depth - 2] ?? LOD_THRESHOLDS.at(-1)!);
+const kForDepth = (depth: number): number => (depth <= ALWAYS ? 0 : LOD_THRESHOLDS[depth - ALWAYS - 1] ?? LOD_THRESHOLDS.at(-1)!);
 
 function setLevel(max: number, force = false): void {
   if (max === level && !force) return;

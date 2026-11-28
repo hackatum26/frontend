@@ -4,6 +4,7 @@
  * A real backend replaces these two functions and nothing else.
  */
 import { hideUntilUploaded } from './mock'
+import { addBiologyMockup } from './mockBiology'
 import type { MapData, Questions, TagRegistry } from './types'
 
 async function load<T>(name: string): Promise<T> {
@@ -16,8 +17,8 @@ let mapData: Promise<MapData> | undefined
 let questions: Promise<Questions> | undefined
 let tags: Promise<TagRegistry> | undefined
 
-/** Software Engineering stays hidden until its fake upload (see mock.ts). */
-export const getMapData = (): Promise<MapData> => (mapData ??= load<MapData>('map-data.json').then(hideUntilUploaded))
+/** Software Engineering stays hidden until its fake upload (see mock.ts); the Biology branch is a hardcoded mockup (mockBiology.ts). */
+export const getMapData = (): Promise<MapData> => (mapData ??= load<MapData>('map-data.json').then(hideUntilUploaded).then(addBiologyMockup))
 /** Drop the derived/cached map snapshot. Call after mock upload/reset state changes. */
 export const invalidateMapData = (): void => { mapData = undefined }
 /** The tag vocabulary shared by every field: loaded at boot, before the feature's modules. */
