@@ -27,6 +27,11 @@ export interface ScrollRequest {
   seq: number;
 }
 
+export interface ChatMsg {
+  from: "user" | "agent";
+  text: string;
+}
+
 export interface AppState extends Settings {
   selectedId: string;                  // highlighted in the map, matrix and lecture cards
   page: string | null;                 // box shown full size, null = the view itself
@@ -36,12 +41,15 @@ export interface AppState extends Settings {
   filters: Record<string, string[]>;   // reserved keys (filters.ts) → selected values; today just LEC
   query: string;
   scroll: ScrollRequest | null;
+  chatOpen: boolean;                   // the "ask the mascot" panel (AskAgent.tsx)
+  chatLog: ChatMsg[];                  // kept in the store so it survives the widget unmounting
 }
 
 let state: AppState = {
   ...settings,
   selectedId: root.id, page: null, lectureKey: null, question: null, answerShown: false,
   filters: { [LEC]: [] }, query: "", scroll: null,
+  chatOpen: false, chatLog: [],
 };
 const listeners = new Set<() => void>();
 const PERSISTED = Object.keys(settings) as (keyof Settings)[];
@@ -166,6 +174,11 @@ export function stepQuestion(d: number): void {
 }
 
 export const toggleAnswer = (): void => setState({ answerShown: !state.answerShown });
+
+// ───────── ask-the-mascot chat (AskAgent.tsx) ─────────
+export const toggleChat = (open?: boolean): void => setState({ chatOpen: open ?? !state.chatOpen });
+export const closeChat = (): void => setState({ chatOpen: false });
+export function pushChat(msg: ChatMsg): void { setState({ chatLog: [...state.chatLog, msg] }); }
 
 // ───────── URL ─────────
 /** #<box>, #<box>/<course:qid>, #lec/<course>/<no>[/<course:qid>] */

@@ -6,7 +6,8 @@ import { isQuizPath } from "@/game/quizRoute";
 import { root } from "../data";
 import { fit, zoomBy } from "../map";
 import { DEFAULTS } from "../settings";
-import { closeQuestion, getState, goBack, nextView, setState, setView, stepQuestion, toggleAnswer, useStore } from "../store";
+import { closeChat, closeQuestion, getState, goBack, nextView, setState, setView, stepQuestion, toggleAnswer, useStore } from "../store";
+import { AskAgent } from "./AskAgent";
 import { BoxPage } from "./BoxPage";
 import { Explorer, ExplorerToggle } from "./Explorer";
 import { Lectures } from "./Lectures";
@@ -40,7 +41,7 @@ export function MlMap() {
       if (isQuizPath(window.location.pathname)) return;
       if ((e.target instanceof Element && e.target.matches("input, textarea, select")) || document.querySelector("dialog[open]")) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const { question, page } = getState();
+      const { question, page, chatOpen } = getState();
       // the question on screen: a lecture's question stays open underneath a box page
       const q = page && question?.lecKey ? null : question;
       switch (e.key) {
@@ -53,7 +54,9 @@ export function MlMap() {
         case "ArrowRight": if (q) stepQuestion(1); break;
         case "a": case "A": if (q) toggleAnswer(); break;
         case "Escape":
-          if (page) goBack();
+          // the chat floats over the box page, so it closes first rather than fighting goBack()
+          if (chatOpen) closeChat();
+          else if (page) goBack();
           else if (q) closeQuestion();
           break;
       }
@@ -75,6 +78,7 @@ export function MlMap() {
           <Legend />
           {view === "map" && !onQuiz && <ExplorerToggle />}
           <BoxPage />
+          <AskAgent />
           {onQuiz && <QuizApp />}
         </section>
       </main>

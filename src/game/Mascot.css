@@ -1,6 +1,7 @@
-/* Scoped to the Quiz tab (see QuizApp.css): every rule only applies inside .quiz-app. */
+/* Scoped to the Quiz tab (see QuizApp.css) and to .mascot-host, which lets the map mount a mascot
+   outside the Quiz without inheriting .quiz-app's layout (1126px column, `all: revert` reset). */
 
-.quiz-app {
+.quiz-app, .mascot-host {
   .mascot {
     display: flex;
     align-items: center;
