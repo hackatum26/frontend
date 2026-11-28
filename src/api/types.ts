@@ -21,13 +21,12 @@ export interface CourseMaterial { items: Item[]; topics: Topic[] }
 /** A "## section" of a box (Key points, Interactive widgets, …). */
 export interface Section { title: string; md: string }
 
-export type Group = "root" | "cml" | "dl" | "rl" | "con";
-
 export interface RawBox {
   id: string;
   label: string;
   parent: string | null;
-  group: Group;
+  /** Legacy grouping id from the generator. The UI derives the family from the tree instead (see data.ts `familyOf`). */
+  group: string;
   kind: "method" | "category";
   view: "tree" | "concepts";
   type: string;
@@ -41,7 +40,9 @@ export interface Box extends RawBox { children: Box[] }
 
 export interface Related { from: string; to: string; label?: string }
 export interface Facet { id: string; label: string; values: { id: string; label: string }[] }
-export interface Course { id: string; title: string }
+/** The tag vocabulary shared by every field, loaded from `data/tags.json`. A field's boxes carry value ids only. */
+export interface TagRegistry { facets: Facet[] }
+export interface Course { id: string; title: string; short?: string }
 
 // ── lectures (content/lectures.txt + the boxes' slide links) ──
 export interface LectureSection { page: number; title: string }
@@ -71,7 +72,8 @@ export interface Lecture extends RawLecture { key: string } // "ml/3", "ml/other
 export interface MapData {
   nodes: RawBox[];
   related: Related[];
-  facets: Facet[];
+  /** @deprecated The tag vocabulary now lives in `data/tags.json`; kept so older generated files still load. */
+  facets?: Facet[];
   courses: Course[];
   lectures: RawLecture[];
   starMinExams: number; // topics asked in at least this many old exams get a ⭐

@@ -1,5 +1,6 @@
-// The feature root: top bar, filter bar, the three views, the box page and the settings dialog.
+// The feature root: top bar, filter bar, the two views, the box page and the settings dialog.
 import { useEffect, useRef, type RefObject } from "react";
+import { root } from "../data";
 import { fit, zoomBy } from "../map";
 import { DEFAULTS } from "../settings";
 import { closeQuestion, getState, goBack, nextView, setState, setView, stepQuestion, toggleAnswer, useStore } from "../store";
@@ -11,6 +12,8 @@ import { Filterbar, Legend, MatchCount, Topbar } from "./Toolbar";
 export function MlMap() {
   const searchRef = useRef<HTMLInputElement>(null);
   const settingsRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => { document.title = root.label; }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,8 +1,8 @@
 // A box, full size on top of the current view: its overview, or an exam question opened from it.
-import { useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from "react";
 import {
-  COURSES, COURSE_NAMES, FACETS, RELATED, ancestors, boxLectures, byId, courseItems, courseShort, facetValue, inheritedUses,
-  isConcept, isQuestion, lecByKey, root, setupIds, treeNodes, usedBy, usedViaFamily, box,
+  COURSES, COURSE_NAMES, FACETS, RELATED, ancestors, boxLectures, byId, courseColor, courseItems, courseShort, facetValue, familyColor, familyOf,
+  inheritedUses, isConcept, isQuestion, lecByKey, root, tagBoxes, treeNodes, usedBy, usedViaFamily, box,
 } from "../data";
 import { focusGlossaryEntry } from "../glossary";
 import { inline, prose } from "../markdown";
@@ -12,7 +12,6 @@ import { isDefined } from "../util";
 import { BoxChips, Chips, Html, ItemList, Rich, Section, TopicBlock, onRichClick } from "./Html";
 import { Question } from "./Question";
 
-const GROUP_LABELS: Record<string, string> = { root: "", cml: "Classical ML", dl: "Neural Networks", rl: "Reinforcement Learning", con: "Concept" };
 const VIEW_NAMES: Record<string, string> = { map: "Map", lectures: "Lectures" };
 
 export function BoxPage() {
@@ -61,8 +60,8 @@ export function BoxPage() {
 function CourseBlock({ k, data, openTopics }: { k: string; data: CourseMaterial; openTopics: boolean }) {
   const nq = courseItems(data).filter(isQuestion).length;
   return (
-    <section className={`course ${k}`}>
-      <h3>{COURSE_NAMES[k]}{nq > 0 && <> <span className="count">· {nq} Klausurfragen</span></>}</h3>
+    <section className={`course ${k}`} style={{ "--g": courseColor(k) } as CSSProperties}>
+      <h3>{COURSE_NAMES[k]}{nq > 0 && <> <span className="count">· {nq} exam questions</span></>}</h3>
       <ItemList items={data.items} />
       {data.topics.map((t, i) => <TopicBlock key={i} t={t} open={openTopics} />)}
     </section>
@@ -74,7 +73,7 @@ function Tags({ n }: { n: Box }) {
     const vals = (n.tags[f.id] ?? []).flatMap((v) => {
       const fv = facetValue.get(`${f.id}:${v}`);
       if (!fv) return [];
-      const goto = f.id === "setup" && byId.has(v);
+      const goto = tagBoxes.get(v) === f.id;
       return [
         <button key={v} className="tagpill" title={goto ? "Open concept" : "Filter by this tag"}
           onClick={() => (goto ? select(v, { center: true }) : setFilter(f.id, v, true))}>
@@ -106,7 +105,8 @@ function BoxOverview({ n }: { n: Box }) {
   const lecs = boxLectures.get(n.id) ?? [];
   const uses = n.uses.map((u) => byId.get(u)).filter(isDefined);
   const users = usedBy.get(n.id) ?? [];
-  const tagged = treeNodes.filter((t) => (t.tags.setup ?? []).includes(n.id));
+  const taggedFacet = tagBoxes.get(n.id);
+  const tagged = taggedFacet ? treeNodes.filter((t) => (t.tags[taggedFacet] ?? []).includes(n.id)) : [];
   const viaFamily = usedViaFamily.get(n.id) ?? [];
   const go = (id: string) => (e: MouseEvent) => { e.preventDefault(); select(id, { center: true }); };
 
@@ -117,13 +117,17 @@ function BoxOverview({ n }: { n: Box }) {
       )}
       <h2 className="box-title">{n.label}</h2>
       {n.type && <p className="type">{n.type}</p>}
-      {n.group !== "root" && <span className={`group-tag g-${n.group}`}>{GROUP_LABELS[n.group] ?? n.group}</span>}
+      {n !== root && (
+        <span className={`group-tag${isConcept(n) ? " g-con" : ""}`} style={{ "--g": familyColor(n) } as CSSProperties}>
+          {isConcept(n) ? "Concept" : familyOf(n)?.label ?? ""}
+        </span>
+      )}
       <Tags n={n} />
       <Section label="In the lectures">
         {lecs.length > 0 && (
           <div className="chips">
             {lecs.map((l) => (
-              <button key={l.key} className={`chip lec-chip ${l.course}`} onClick={() => openLecture(l.key)}>
+              <button key={l.key} className={`chip lec-chip ${l.course}`} style={{ "--g": courseColor(l.course) } as CSSProperties} onClick={() => openLecture(l.key)}>
                 <i className="cdot" />{courseShort(l.course)} {l.no} <small>· {l.title}</small>
               </button>
             ))}
@@ -144,10 +148,10 @@ function BoxOverview({ n }: { n: Box }) {
       </Section>
       {!keys.length && n.kind !== "category" && <p className="none">Not covered in the linked courses yet.</p>}
       <Section label="Used by">{users.length > 0 && <BoxChips boxes={users} />}</Section>
-      {setupIds.has(n.id) && (
+      {taggedFacet && (
         <Section label={`Models tagged “${n.label}”`}>
           <Xrefs boxes={tagged} />
-          <p><button className="btn btn-small" onClick={() => { setView("map"); setFilter("setup", n.id, true); }}>Show them on the map</button></p>
+          <p><button className="btn btn-small" onClick={() => { setView("map"); setFilter(taggedFacet, n.id, true); }}>Show them on the map</button></p>
         </Section>
       )}
       {isConcept(n) && <Section label="Also used via a family">{viaFamily.length > 0 && <Xrefs boxes={viaFamily} />}</Section>}
@@ -163,10 +167,10 @@ function Hint() {
     <p className="hint">
       Click a box to open it full size; <kbd>Esc</kbd> or the back button returns to where you were. On the map, drag to pan, scroll or pinch to zoom.{" "}
       <kbd>/</kbd> search · <kbd>F</kbd> fit.<br />
-      The map shows the lineage of models. Learning setup, task and data type are tags: filter and colour by them in the bar above the map.
+      The map shows the lineage of models. {FACETS.map((f) => f.label).join(", ")} are tags: filter and colour by them in the bar above the map.
       The <b>Lectures</b> view follows the courses lecture by lecture, with the explanations, exercises and exam questions of each (<kbd>V</kbd> switches views).<br />
       Dots on a box show which course covers it:{" "}
-      {COURSES.map((c, i) => <span key={c.id}>{i > 0 && ", "}<span style={{ color: `var(--${c.id})` }}>●</span> {c.title}</span>)}.<br />
+      {COURSES.map((c, i) => <span key={c.id}>{i > 0 && ", "}<span style={{ color: courseColor(c.id) }}>●</span> {c.title}</span>)}.<br />
       Click ❓ to open an exam question; <kbd>←</kbd> <kbd>→</kbd> step through, <kbd>A</kbd> shows the answer.<br />
       File links point to the local data folder (⚙ settings).
     </p>

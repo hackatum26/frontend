@@ -1,7 +1,7 @@
 // The top bar (views, search, filter toggle, colour, zoom, settings), the filter bar and the map legend.
-import type { RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { useTheme } from "@/theme";
-import { COURSES, FACETS, STAR_LEGEND, facetValue, treeNodes } from "../data";
+import { COURSES, FACETS, FAMILIES, STAR_LEGEND, courseColor, courseShort, facetValue, familyColor, root, tagCount, treeNodes } from "../data";
 import { filterResult } from "../filters";
 import { fit, zoomBy } from "../map";
 import { searchResult } from "../search";
@@ -27,7 +27,7 @@ export function Topbar({ onSettings, searchRef }: { onSettings: () => void; sear
 
   return (
     <header className="topbar">
-      <h1 className="title">ML Architecture Map</h1>
+      <h1 className="title">{root.label}</h1>
       <div className="seg" role="group" aria-label="View">
         {VIEWS.map((v) => (
           <button key={v} aria-pressed={view === v} title={VIEW_LABELS[v][1]} onClick={() => setView(v)}>{VIEW_LABELS[v][0]}</button>
@@ -75,9 +75,6 @@ function ThemeButton() {
   );
 }
 
-const TAG_COUNTS = new Map(FACETS.flatMap((f) => f.values.map((v) =>
-  [`${f.id}:${v.id}`, treeNodes.filter((n) => (n.tags[f.id] ?? []).includes(v.id)).length] as const)));
-
 export function Filterbar() {
   const open = useStore((s) => s.filtersOpen);
   const filters = useStore((s) => s.filters);
@@ -90,7 +87,7 @@ export function Filterbar() {
           <div className="fb-chips">
             {f.values.map((v) => (
               <button key={v.id} className="fchip" aria-pressed={!!filters[f.id]?.includes(v.id)} onClick={() => setFilter(f.id, v.id)}>
-                <Dot facet={f.id} value={v.id} />{v.label} <small>{TAG_COUNTS.get(`${f.id}:${v.id}`)}</small>
+                <Dot facet={f.id} value={v.id} />{v.label} <small>{tagCount.get(`${f.id}:${v.id}`)}</small>
               </button>
             ))}
           </div>
@@ -107,8 +104,6 @@ export function MatchCount() {
   return <div className="match-count" id="match-count" hidden={!active}>{active && `${hit.size} of ${treeNodes.length} boxes match`}</div>;
 }
 
-const SHORT: Record<string, string> = { ml: "ML", aim: "AIM" };
-
 export function Legend() {
   const view = useStore((s) => s.view);
   const colorBy = useStore((s) => s.colorBy);
@@ -120,9 +115,9 @@ export function Legend() {
         ? facet.values.map((x) => (
           <button key={x.id} className="lg-btn" onClick={() => setFilter(facet.id, x.id)}><Dot facet={facet.id} value={x.id} />{x.label}</button>
         ))
-        : <><span><i className="sw sw-cml" />Classical ML</span><span><i className="sw sw-dl" />Neural Networks</span><span><i className="sw sw-rl" />Reinforcement Learning</span></>}
+        : FAMILIES.map((f) => <span key={f.id}><i className="sw" style={{ "--g": familyColor(f) } as CSSProperties} />{f.label}</span>)}
       <span><i className="ln" />is a kind of</span><span><i className="ln ln-dot" />related</span>
-      {COURSES.map((c) => <span key={c.id}><i className="cov" style={{ background: `var(--${c.id})` }} />{SHORT[c.id] ?? c.title}</span>)}
+      {COURSES.map((c) => <span key={c.id}><i className="cov" style={{ background: courseColor(c.id) }} />{courseShort(c.id)}</span>)}
       <span>{STAR_LEGEND}</span>
     </div>
   );

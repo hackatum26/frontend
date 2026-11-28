@@ -17,18 +17,24 @@ export const STAR_MIN_EXAMS = DATA.starMinExams ?? 5;
 export const isStarred = (t: Topic): boolean => (t.exams ?? 0) >= STAR_MIN_EXAMS;
 export const STAR_LEGEND = `⭐ exam topic asked in ≥ ${STAR_MIN_EXAMS} old exams`;
 
-// ───────── courses & facets ─────────
+// ───────── palette ─────────
+const PALETTE = 9; // --t1 … --t9 in style.css
+const tone = (i: number): string => `var(--t${(((i % PALETTE) + PALETTE) % PALETTE) + 1})`;
+
+// ───────── courses ─────────
 export const COURSES = DATA.courses ?? [];
 export const COURSE_NAMES: Record<string, string> = Object.fromEntries(COURSES.map((c) => [c.id, c.title]));
-const COURSE_SHORT: Record<string, string> = { ml: "ML", i2dl: "I2DL", nlp: "NLP", aim: "AIM" };
-export const courseShort = (id: string): string => COURSE_SHORT[id] ?? id;
+/** A course's own abbreviation, else its id upper-cased ("i2dl" → "I2DL"). */
+export const courseShort = (id: string): string => COURSES.find((c) => c.id === id)?.short ?? id.toUpperCase();
+const courseColorOf = new Map(COURSES.map((c, i) => [c.id, tone(i)]));
+export const courseColor = (id: string): string => courseColorOf.get(id) ?? "var(--mm-muted)";
 
-export const FACETS = DATA.facets ?? [];
+// ───────── tags ─────────
+/** The shared tag vocabulary (data/tags.json), falling back to a field's own embedded facets for older generated files. */
+export const FACETS = window.TAGS?.facets ?? DATA.facets ?? [];
 /** "task:image" → label and colour of that tag */
 export const facetValue = new Map<string, { label: string; color: string }>();
-for (const f of FACETS) f.values.forEach((v, i) => facetValue.set(`${f.id}:${v.id}`, { label: v.label, color: `var(--t${(i % 9) + 1})` }));
-/** Learning paradigms: tags of the "setup" facet that also have a concept box (not shown as matrix columns). */
-export const setupIds = new Set(FACETS.find((f) => f.id === "setup")?.values.map((v) => v.id) ?? []);
+for (const f of FACETS) f.values.forEach((v, i) => facetValue.set(`${f.id}:${v.id}`, { label: v.label, color: tone(i) }));
 
 // ───────── boxes ─────────
 export const byId = new Map<string, Box>(DATA.nodes.map((n) => [n.id, {
@@ -41,6 +47,10 @@ export function box(id: string): Box {
   if (!n) throw new Error(`Unknown box "${id}"`);
   return n;
 }
+
+/** Registry values that also have their own box: the tag opens that box's page instead of just filtering. */
+export const tagBoxes = new Map<string, string>(); // box id → facet id
+for (const f of FACETS) for (const v of f.values) if (byId.has(v.id)) tagBoxes.set(v.id, f.id);
 
 export const isConcept = (n: Box): boolean => n.view === "concepts";
 
@@ -59,7 +69,7 @@ for (const n of byId.values()) {
 }
 if (!rootBox) throw new Error("MAP_DATA has no root box");
 export const root: Box = rootBox;
-/** Boxes of the model tree (map and matrix rows). */
+/** Boxes of the model tree (map rows). */
 export const treeNodes = [...byId.values()].filter((n) => !isConcept(n));
 
 export function ancestors(n: Box): Box[] {
@@ -67,6 +77,29 @@ export function ancestors(n: Box): Box[] {
   for (let p = n.parent ? byId.get(n.parent) : undefined; p; p = p.parent ? byId.get(p.parent) : undefined) out.unshift(p);
   return out;
 }
+
+// ───────── families ─────────
+/** The root's own children (Classical Methods, Neural Networks, …): declaration order sets their colours. */
+export const FAMILIES: Box[] = root.children;
+/** The family a box belongs to: the root's child it descends from, or its own concept root. Null for the root itself. */
+export function familyOf(n: Box): Box | null {
+  if (n === root) return null;
+  const chain = [...ancestors(n), n].filter((b) => b !== root);
+  return chain[0] ?? null;
+}
+const familyColorOf = new Map(FAMILIES.map((f, i) => [f.id, tone(i)]));
+/** A box's colour: by family, or the fixed concept / root colour for those structural kinds. */
+export function familyColor(n: Box): string {
+  if (n === root) return "var(--root)";
+  if (isConcept(n)) return "var(--con)";
+  const f = familyOf(n);
+  return (f && familyColorOf.get(f.id)) ?? "var(--mm-muted)";
+}
+
+// ───────── tag usage ─────────
+/** "task:image" → number of tree boxes carrying that tag, so the selector can hide values this field doesn't use. */
+export const tagCount = new Map<string, number>();
+for (const f of FACETS) for (const v of f.values) tagCount.set(`${f.id}:${v.id}`, treeNodes.filter((n) => (n.tags[f.id] ?? []).includes(v.id)).length);
 
 // ───────── "uses" ─────────
 const inheritedCache = new Map<Box, Map<string, Box>>();

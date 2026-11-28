@@ -44,14 +44,13 @@ export function ItemRow({ it }: { it: Item }) {
   const inReader = useContext(InReader);
   if (isQuestion(it)) {
     const { title, exam } = splitQuestion(it.md);
-    const stanford = it.course === "i2dl" && it.qid.startsWith("S") ? <><span className="tag">CS230</span> </> : null;
     const open = () => openQuestion(qKey(it), { lec: inReader ? currentLecture() : null });
     return (
       <li className="q">
         <span className="qid-col">{it.qid}</span>
         <span>
           <button className="qlink" onClick={open}><Html html={inline(title)} /></button>
-          {exam ? <span className="exam">{stanford}📄 <Html html={inline(exam)} /></span> : stanford}
+          {exam && <span className="exam">📄 <Html html={inline(exam)} /></span>}
         </span>
       </li>
     );

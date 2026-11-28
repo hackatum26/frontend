@@ -1,5 +1,5 @@
 // The map view: org-chart layout of the model tree, SVG rendering, pan & zoom.
-import { COURSE_NAMES, RELATED, byId, coverage, facetValue, root, treeNodes } from "./data";
+import { COURSE_NAMES, RELATED, byId, courseColor, coverage, facetValue, familyColor, isConcept, root, treeNodes } from "./data";
 import { select } from "./store";
 import type { Box, FilterState } from "@/api/types";
 import { closest, svgEl } from "./util";
@@ -216,8 +216,9 @@ function renderRelated(lines: SVGGElement, labels: SVGGElement): void {
 function renderNodes(layer: SVGGElement): void {
   for (const n of treeNodes) {
     const g = G(n);
+    const cls = ["node", n === root ? "is-root" : isConcept(n) ? "is-concept" : "", n.kind === "category" ? "category" : ""].filter(Boolean).join(" ");
     const el = svgEl("g", {
-      class: `node g-${n.group}${n.kind === "category" ? " category" : ""}`,
+      class: cls, style: `--g:${familyColor(n)}`,
       transform: `translate(${g.x},${g.y})`, tabindex: 0, role: "button", "aria-label": n.label, "data-id": n.id,
     }, layer);
     const rx = n.kind === "category" ? 17 : 8;
@@ -226,7 +227,7 @@ function renderNodes(layer: SVGGElement): void {
     const text = svgEl("text", { class: "label", x: PAD_X, y: PAD_Y + LINE_H - 4 }, el);
     g.lines.forEach((line, i) => { svgEl("tspan", { x: PAD_X, dy: i ? LINE_H : 0 }, text).textContent = line; });
     // coverage dots, right-aligned, in course order
-    g.cov.forEach((c, i) => svgEl("circle", { class: `cov-dot cov-${c}`, cx: g.w - 9 - (g.cov.length - 1 - i) * DOT_STEP, cy: g.h / 2, r: 3 }, el));
+    g.cov.forEach((c, i) => svgEl("circle", { class: "cov-dot", style: `--g:${courseColor(c)}`, cx: g.w - 9 - (g.cov.length - 1 - i) * DOT_STEP, cy: g.h / 2, r: 3 }, el));
     svgEl("title", {}, el).textContent = (n.type ? `${n.label}: ${n.type}` : n.label) +
       (g.cov.length ? `\nCourses: ${g.cov.map((c) => COURSE_NAMES[c]).join(", ")}` : "");
     nodeEls.set(n.id, el);

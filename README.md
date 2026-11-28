@@ -1,9 +1,10 @@
-# ML Architecture Map
+# Lecture Graph
 
-Interactive map of machine learning models and concepts: a lineage **Map**, a
-**Concepts** matrix (which model uses which concept) and a **Lectures** view
-that follows four TUM courses lecture by lecture, with their exercises and old
-exam questions.
+Interactive map of a field's topics and concepts: a lineage **Map** and a
+**Lectures** view that follows its courses lecture by lecture, with their
+exercises and old exam questions. The reference field is Machine Learning
+(four TUM courses), but nothing in the code is specific to it — see
+`GLOSSARY.md` for the field/topic/course model.
 
 ## Run it
 
@@ -14,14 +15,23 @@ npm run dev
 
 ## Content
 
-`public/data/map-data.json` and `public/data/questions.json` are **generated** —
-do not hand-edit them. They are the committed output of `ML-resources`'
-content pipeline, converted to JSON:
+`public/data/map-data.json`, `public/data/questions.json` and
+`public/data/tags.json` are **generated** — do not hand-edit them. The first
+two are the committed output of `ML-resources`' content pipeline, converted to
+JSON:
 
 ```sh
 mkdir -p public/data
 node -e "globalThis.window={};eval(require('fs').readFileSync('../ML-resources/js/content.js','utf8'));require('fs').writeFileSync('public/data/map-data.json',JSON.stringify(window.MAP_DATA))"
 node -e "globalThis.window={};eval(require('fs').readFileSync('../ML-resources/js/questions.js','utf8'));require('fs').writeFileSync('public/data/questions.json',JSON.stringify(window.QUESTIONS))"
+```
+
+`tags.json` holds the facet/value vocabulary shared by every field (so a tag
+means the same thing — and keeps the same colour — everywhere it's used). It
+is split out of `map-data.json`'s `facets` once per field added:
+
+```sh
+node -e "const d=require('./public/data/map-data.json');require('fs').writeFileSync('public/data/tags.json',JSON.stringify({facets:d.facets}));delete d.facets;require('fs').writeFileSync('public/data/map-data.json',JSON.stringify(d))"
 ```
 
 `public/img/` is copied from `../ML-resources/img/` the same way.

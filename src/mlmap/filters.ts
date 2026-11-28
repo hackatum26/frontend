@@ -1,4 +1,4 @@
-// Tag filters (setup / task / data): which boxes match. Within a facet the selected values are OR-ed, across facets AND-ed.
+// Tag filters: which boxes match the selected facet values. Within a facet the selected values are OR-ed, across facets AND-ed.
 import { ancestors, box, treeNodes } from "./data";
 import type { Box, FilterState } from "@/api/types";
 

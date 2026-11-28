@@ -1,9 +1,9 @@
 // The lectures view. Tabs: "All courses" (one column of lecture cards per course) and one tab per course,
 // which lists its lectures on the left and shows the selected lecture full size: its explanations in slide
 // order (grouped by the lecture's sections), exercises and exam questions.
-import { memo, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import {
-  COURSES, COURSE_NAMES, LECTURES, STAR_LEGEND, box, byId, courseShort, entryItem, entryText, entryTopic, lecByKey, lecQuestions, root,
+  COURSES, COURSE_NAMES, LECTURES, STAR_LEGEND, box, byId, courseColor, courseShort, entryItem, entryText, entryTopic, lecByKey, lecQuestions, root,
 } from "../data";
 import { filterResult } from "../filters";
 import { fileHref, inline, prose } from "../markdown";
@@ -127,13 +127,13 @@ export function Lectures() {
       <nav className="lec-tabs" role="tablist" aria-label="Courses">
         <button role="tab" aria-selected={all} onClick={() => showTab("all")}>All courses</button>
         {courses.map((c) => (
-          <button key={c.id} role="tab" className={c.id} aria-selected={tab === c.id} onClick={() => showTab(c.id)}><i className="cdot" />{c.title}</button>
+          <button key={c.id} role="tab" className={c.id} style={{ "--g": courseColor(c.id) } as CSSProperties} aria-selected={tab === c.id} onClick={() => showTab(c.id)}><i className="cdot" />{c.title}</button>
         ))}
         <span className="lec-legend">{STAR_LEGEND} · 🧪 interactive figures · <i className="lg-dashed">dashed</i> = not explained yet</span>
       </nav>
       <div className="lec-grid" hidden={!all}>
         {courses.map((c) => (
-          <section key={c.id} className={`lec-col ${c.id}`}>
+          <section key={c.id} className={`lec-col ${c.id}`} style={{ "--g": courseColor(c.id) } as CSSProperties}>
             <h3><i className="cdot" />{c.title}</h3>
             <ol className="lec-list">
               {LECTURES.filter((l) => l.course === c.id).map((l) => (
