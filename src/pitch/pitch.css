@@ -197,3 +197,8 @@
 /* ---------- finale ---------- */
 .pitch .finale-mascot { align-self: center; width: 500px; height: 469px; object-fit: contain; margin-top: 16px; }
 .pitch .finale-tag { align-self: center; margin-top: 16px; font-family: 'Space Grotesk', Arial, sans-serif; font-size: 72px; font-weight: 700; color: var(--p-ink); }
+
+/* ---------- footnote on every slide ---------- */
+.pitch .footnote { position: absolute; left: 64px; bottom: 32px; font-size: 22px; font-weight: 600; letter-spacing: 1px; color: var(--p-slate); }
+.pitch .dark .footnote { color: var(--p-light-soft); }
+.pitch .accent .footnote { color: #D7DEFF; }

@@ -355,6 +355,7 @@ export default function Pitch() {
             aria-label={`Slide ${n + 1} of ${SLIDES.length}`}
           >
             {s.render(visited.has(n))}
+            <p className="footnote">Team StudyWiki</p>
           </section>
         ))}
       </div>
