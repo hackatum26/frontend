@@ -1,121 +1,82 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react'
+import { Search } from 'lucide-react'
+import { NavLink, Route, Routes } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { SearchCommand } from '@/graph/components/SearchCommand'
+import { ThemeToggle } from '@/graph/components/ThemeToggle'
+import { AdminPage } from '@/graph/routes/AdminPage'
+import { MapPage } from '@/graph/routes/MapPage'
+import { TopicPage } from '@/graph/routes/TopicPage'
+import { cn } from '@/lib/utils'
+
+// Merge note: this nav will fold into the Kahoot branch's `TABS` array in
+// App.tsx (general-ui merges first) — one entry per feature, shared tokens
+// in index.css, each feature keeps its own route tree under its own prefix.
+const NAV = [
+  { to: '/map', label: 'Map' },
+  { to: '/admin', label: 'Admin' },
+] as const
+
+function isTypingTarget(el: EventTarget | null): boolean {
+  return el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [searchOpen, setSearchOpen] = useState(false)
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === '/' && !isTypingTarget(e.target)) {
+        e.preventDefault()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <div className="flex h-screen flex-col">
+      <header className="flex items-center gap-4 border-b px-4 py-2">
+        <span className="font-medium">Lecture Graph</span>
+        <nav className="flex gap-1">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                cn(
+                  'rounded-md px-2.5 py-1 text-sm',
+                  isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
+                )
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-muted-foreground ml-auto justify-start gap-2"
+          onClick={() => setSearchOpen(true)}
         >
-          Count is {count}
-        </button>
-      </section>
+          <Search className="size-3.5" /> Search… <kbd className="ml-2 text-xs opacity-60">/</kbd>
+        </Button>
+        <ThemeToggle />
+      </header>
 
-      <div className="ticks"></div>
+      <Routes>
+        <Route path="/" element={<MapPage />} />
+        <Route path="/map" element={<MapPage />} />
+        <Route path="/map/:topicId" element={<MapPage />} />
+        <Route path="/topic/:topicId" element={<TopicPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="*" element={<MapPage />} />
+      </Routes>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <SearchCommand open={searchOpen} onOpenChange={setSearchOpen} />
+    </div>
   )
 }
 

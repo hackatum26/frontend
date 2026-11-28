@@ -1,0 +1,139 @@
+// The data model: boxes, their relations, course material and lectures, all derived once from MAP_DATA.
+import type {
+  Box, CourseMaterial, Entry, Item, ItemEntry, KeyPointEntry, Lecture, QuestionItem, Questions, Topic, TopicEntry,
+} from "@/api/types";
+import { getQuestions } from "@/api/client";
+import { pushTo, uniq } from "./util";
+
+const DATA = window.MAP_DATA;
+export let QUESTIONS: Questions | null = window.QUESTIONS ?? null;
+/** questions.json is 1.3 MB, so it is fetched on the first question opened, not at boot. */
+export async function ensureQuestions(): Promise<void> {
+  if (!QUESTIONS) QUESTIONS = await getQuestions();
+}
+export const RELATED = DATA.related ?? [];
+/** A topic is starred when its questions come from at least this many different old exams. */
+export const STAR_MIN_EXAMS = DATA.starMinExams ?? 5;
+export const isStarred = (t: Topic): boolean => (t.exams ?? 0) >= STAR_MIN_EXAMS;
+export const STAR_LEGEND = `⭐ exam topic asked in ≥ ${STAR_MIN_EXAMS} old exams`;
+
+// ───────── courses & facets ─────────
+export const COURSES = DATA.courses ?? [];
+export const COURSE_NAMES: Record<string, string> = Object.fromEntries(COURSES.map((c) => [c.id, c.title]));
+const COURSE_SHORT: Record<string, string> = { ml: "ML", i2dl: "I2DL", nlp: "NLP", aim: "AIM" };
+export const courseShort = (id: string): string => COURSE_SHORT[id] ?? id;
+
+export const FACETS = DATA.facets ?? [];
+/** "task:image" → label and colour of that tag */
+export const facetValue = new Map<string, { label: string; color: string }>();
+for (const f of FACETS) f.values.forEach((v, i) => facetValue.set(`${f.id}:${v.id}`, { label: v.label, color: `var(--t${(i % 9) + 1})` }));
+/** Learning paradigms: tags of the "setup" facet that also have a concept box (not shown as matrix columns). */
+export const setupIds = new Set(FACETS.find((f) => f.id === "setup")?.values.map((v) => v.id) ?? []);
+
+// ───────── boxes ─────────
+export const byId = new Map<string, Box>(DATA.nodes.map((n) => [n.id, {
+  ...n, children: [], tags: n.tags ?? {}, uses: n.uses ?? [], sections: n.sections ?? [], courses: n.courses ?? {},
+}]));
+
+/** The box with this id (for ids that scripts/build.ts has validated). */
+export function box(id: string): Box {
+  const n = byId.get(id);
+  if (!n) throw new Error(`Unknown box "${id}"`);
+  return n;
+}
+
+export const isConcept = (n: Box): boolean => n.view === "concepts";
+
+let rootBox: Box | undefined;
+/** Top-level boxes of the concept view (Math & Inference, Optimization, …). */
+export const conceptGroups: Box[] = [];
+for (const n of byId.values()) {
+  if (n.parent) {
+    const p = byId.get(n.parent);
+    if (p) p.children.push(n); else console.warn("Unknown parent", n.parent, "for", n.id);
+  } else if (isConcept(n)) {
+    conceptGroups.push(n);
+  } else {
+    rootBox = n;
+  }
+}
+if (!rootBox) throw new Error("MAP_DATA has no root box");
+export const root: Box = rootBox;
+/** Boxes of the model tree (map and matrix rows). */
+export const treeNodes = [...byId.values()].filter((n) => !isConcept(n));
+
+export function ancestors(n: Box): Box[] {
+  const out: Box[] = [];
+  for (let p = n.parent ? byId.get(n.parent) : undefined; p; p = p.parent ? byId.get(p.parent) : undefined) out.unshift(p);
+  return out;
+}
+
+// ───────── "uses" ─────────
+const inheritedCache = new Map<Box, Map<string, Box>>();
+/** Concepts a box gets from its family (e.g. every neural network uses backprop): concept id → ancestor. */
+export function inheritedUses(n: Box): Map<string, Box> {
+  let m = inheritedCache.get(n);
+  if (!m) {
+    m = new Map();
+    for (const a of ancestors(n)) for (const u of a.uses) if (!m.has(u)) m.set(u, a);
+    for (const u of n.uses) m.delete(u);
+    inheritedCache.set(n, m);
+  }
+  return m;
+}
+/** concept id → boxes listing it in `uses` */
+export const usedBy = new Map<string, Box[]>();
+/** concept id → tree boxes that inherit it from their family */
+export const usedViaFamily = new Map<string, Box[]>();
+for (const n of byId.values()) for (const u of n.uses) pushTo(usedBy, u, n);
+for (const n of treeNodes) for (const u of inheritedUses(n).keys()) pushTo(usedViaFamily, u, n);
+
+// ───────── course material ─────────
+export const courseItems = (c: CourseMaterial): Item[] => [...c.items, ...c.topics.flatMap((t) => t.items)];
+export const itemsOf = (n: Box): Item[] => Object.values(n.courses).flatMap(courseItems);
+
+export const isQuestion = (i: Item): i is QuestionItem => i.t === "question";
+/** "ml:B17" */
+export const qKey = (q: QuestionItem): string => `${q.course}:${q.qid}`;
+export const questionsOf = (n: Box): QuestionItem[] => itemsOf(n).filter(isQuestion);
+
+export const qOwner = new Map<string, Box>();
+export const qItem = new Map<string, QuestionItem>();
+for (const n of byId.values()) for (const q of questionsOf(n)) { qOwner.set(qKey(q), n); qItem.set(qKey(q), q); }
+
+/** "Title · 📄 exam ref · 📄 …" → its title and exam references */
+export function splitQuestion(md: string): { title: string; exam: string } {
+  const [title = "", ...rest] = md.split(" · 📄 ");
+  return { title, exam: rest.join(" · 📄 ") };
+}
+
+/** Courses with material on this box (the coloured dots), in course order. */
+export const coverage = (n: Box): string[] =>
+  COURSES.map((c) => c.id).filter((c) => n.courses[c] && courseItems(n.courses[c]).some((i) => i.t !== "pending"));
+
+// ───────── lectures ─────────
+export const LECTURES: Lecture[] = (DATA.lectures ?? []).map((l) => ({ ...l, key: `${l.course}/${l.no || "other"}` }));
+export const lecByKey = new Map(LECTURES.map((l) => [l.key, l]));
+
+/** "### " subsections of a section: [[title, text], …], the text before the first heading under "". Mirrors scripts/build.ts. */
+export function subsections(md: string): [string, string][] {
+  const parts = (md || "").split(/^### +(.+?)\s*$/m);
+  const out: [string, string][] = [["", parts[0] ?? ""]];
+  for (let i = 1; i < parts.length; i += 2) out.push([parts[i] ?? "", parts[i + 1] ?? ""]);
+  return out;
+}
+
+export function entryText(e: KeyPointEntry): string {
+  const n = box(e.box);
+  return e.sec < 0 ? n.body : subsections(n.sections[e.sec]?.md ?? "")[e.sub]?.[1] ?? "";
+}
+export const entryTopic = (e: TopicEntry) => box(e.box).courses[e.course].topics[e.topic];
+export const entryItem = (e: ItemEntry) => box(e.box).courses[e.course].items[e.item];
+const entryItems = (e: Entry): Item[] => (e.k === "topic" ? entryTopic(e).items : e.k === "item" ? [entryItem(e)] : []);
+
+export const lecQuestions = (l: Lecture): string[] => uniq(l.entries.flatMap(entryItems).filter(isQuestion).map(qKey));
+export const lecBoxes = (l: Lecture): string[] => uniq([...l.entries.map((e) => e.box), ...l.boxes]).filter((id) => byId.has(id));
+
+/** box id → lectures explaining or exercising it */
+export const boxLectures = new Map<string, Lecture[]>();
+for (const l of LECTURES) for (const id of uniq(l.entries.map((e) => e.box))) pushTo(boxLectures, id, l);
