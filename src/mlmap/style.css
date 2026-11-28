@@ -372,6 +372,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 }
 .seg button + button { border-left: 1px solid var(--mm-border); }
 .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--mm-text); font-weight: 600; }
+.seg-upload { display: inline-flex; align-items: center; gap: 5px; }
 .btn-small { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--mm-border); background: var(--surface); color: var(--mm-text); }
 .icon-btn:disabled { opacity: .35; cursor: default; }
 

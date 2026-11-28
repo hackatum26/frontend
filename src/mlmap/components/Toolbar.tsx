@@ -1,5 +1,6 @@
 // The top bar (views, search, zoom, settings) and the map legend.
 import type { RefObject } from "react";
+import { Upload as UploadIcon } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { useTheme } from "@/theme";
 import { QUIZ_PATH, isQuizPath, mapUrl, rememberMapHash } from "@/game/quizRoute";
@@ -28,7 +29,7 @@ export function Topbar({ onSettings, searchRef }: { onSettings: () => void; sear
     <header className="topbar">
       <h1 className="title"><img src={logo} alt={root.label} /></h1>
       <div className="seg" role="group" aria-label="View">
-        {VIEWS.map((v) => (
+        {VIEWS.filter((v) => v !== "upload").map((v) => (
           <button key={v} aria-pressed={!onQuiz && view === v} title={VIEW_LABELS[v][1]}
             onClick={() => {
               if (onQuiz) navigate(mapUrl());
@@ -41,6 +42,11 @@ export function Topbar({ onSettings, searchRef }: { onSettings: () => void; sear
             rememberMapHash();
             navigate(QUIZ_PATH);
           }}>Quiz</button>
+        <button className="seg-upload" aria-pressed={!onQuiz && view === "upload"} title={VIEW_LABELS.upload[1]}
+          onClick={() => {
+            if (onQuiz) navigate(mapUrl());
+            setView("upload");
+          }}><UploadIcon size={14} />{VIEW_LABELS.upload[0]}</button>
       </div>
       {/* Search belongs to the map; the Quiz tab doesn't use it. */}
       {!onQuiz && <div className="search">
