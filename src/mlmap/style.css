@@ -361,9 +361,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 .icon-btn:disabled { opacity: .35; cursor: default; }
 
 /* map states */
-svg.filtering .node.dim { opacity: 0.15; }
-svg.filtering .node.ghost { opacity: 0.5; }
-svg.filtering .edge, svg.filtering .edge-related { opacity: 0.35; }
+svg.filtering .node.dim:not(.lod-hidden) { opacity: 0.15; }
+svg.filtering .node.ghost:not(.lod-hidden) { opacity: 0.5; }
+svg.filtering .edge:not(.lod-hidden), svg.filtering .edge-related:not(.lod-hidden) { opacity: 0.35; }
 svg.color-facet .node rect.box { fill: var(--surface); stroke: var(--edge); }
 svg.color-facet .node.category rect.box { fill: var(--surface-2); }
 svg.color-facet .node.is-root rect.box { fill: var(--root-bg); stroke: var(--root); }
