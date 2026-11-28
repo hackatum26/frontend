@@ -790,5 +790,15 @@ dialog { border: 2px solid var(--mm-border); border-bottom-width: 5px; border-ra
 }
 .up-done strong { font-size: 16px; }
 .up-done-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.up-review { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--mm-good) 35%, transparent); }
+.up-review-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mm-muted); }
+.up-review-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.up-review-stat ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; list-style: disc; }
+.up-review-stat li + li { margin-top: 2px; }
+.stars { display: inline-flex; align-items: center; gap: 1px; font-size: 18px; line-height: 1; white-space: nowrap; }
+.star { color: color-mix(in srgb, var(--mm-muted) 35%, transparent); }
+.star.full { color: #f5b301; }
+.star.half { background: linear-gradient(90deg, #f5b301 50%, color-mix(in srgb, var(--mm-muted) 35%, transparent) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stars-num { margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--mm-muted); }
 .up-reset { max-width: 620px; margin: 20px auto 0; font-size: 13px; color: var(--mm-muted); }
 .link-btn { border: 0; padding: 0; background: none; color: var(--mm-accent); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }

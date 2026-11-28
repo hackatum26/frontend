@@ -224,6 +224,7 @@ export function Upload() {
           <div className="up-done-actions">
             <button type="button" className="btn btn-primary" onClick={() => reloadInto("map")}>Show in the map</button>
           </div>
+          <LectureReview />
         </div>
       )}
 
@@ -233,6 +234,60 @@ export function Upload() {
           <button type="button" className="link-btn" onClick={resetDemo}>Reset the demo (hide it again)</button>
         </p>
       )}
+    </div>
+  );
+}
+
+/** The quality review the professor gets after an upload. Hardcoded for the demo, like the upload itself. */
+const REVIEW: { stat: string; score: number; notes: string[] }[] = [
+  {
+    stat: "Information Content",
+    score: 4,
+    notes: [
+      "Covers object-oriented design, SOLID, design patterns, architecture and testing with concrete code examples (L2 S. 8–31, L3 S. 4–40).",
+      "DevOps and CI/CD get only a two-slide overview (L6 S. 22–23); deployment pipelines are named but never shown.",
+    ],
+  },
+  {
+    stat: "Self-containedness",
+    score: 3.5,
+    notes: [
+      "Most lectures can be followed without outside material; key terms are defined on first use (e.g. coupling and cohesion, L2 S. 5).",
+      "The design pattern slides defer to the Gang of Four book for structure and trade-offs they don't explain themselves (L3 S. 12, 19, 27).",
+    ],
+  },
+  {
+    stat: "Understandability",
+    score: 2.5,
+    notes: [
+      "Dense text slides with up to 14 bullet points and no figures make the architecture part hard to follow (L4 S. 9–17).",
+      "UML diagrams are shown without walking through them, and the Observer example switches notation mid-way (L3 S. 21–24).",
+    ],
+  },
+];
+
+/** 1–5 stars in steps of 0.5. */
+function Stars({ score }: { score: number }) {
+  return (
+    <span className="stars" role="img" aria-label={`${score} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span key={i} className={`star ${score >= i ? "full" : score >= i - 0.5 ? "half" : ""}`} aria-hidden="true">★</span>
+      ))}
+      <span className="stars-num">{score.toFixed(1)}</span>
+    </span>
+  );
+}
+
+function LectureReview() {
+  return (
+    <div className="up-review">
+      <span className="up-review-title">Lecture quality review</span>
+      {REVIEW.map((r) => (
+        <div key={r.stat} className="up-review-stat">
+          <div className="up-review-head"><b>{r.stat}</b><Stars score={r.score} /></div>
+          <ul>{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        </div>
+      ))}
     </div>
   );
 }
