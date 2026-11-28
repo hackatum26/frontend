@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { usedBy, usedViaFamily } from "../data";
 import { filterResult } from "../filters";
-import { buildMap, fit, initMap, markFilter, markSearch, markSelection, paintTags, pauseMap } from "../map";
+import { buildMap, fit, initMap, markFilter, markSearch, markSelection, pauseMap } from "../map";
 import { searchResult } from "../search";
 import { useStore } from "../store";
 
@@ -14,7 +14,6 @@ export function MapView() {
   const selectedId = useStore((s) => s.selectedId);
   const query = useStore((s) => s.query);
   const filters = useStore((s) => s.filters);
-  const colorBy = useStore((s) => s.colorBy);
   const filtersOpen = useStore((s) => s.filtersOpen);
   const visible = view === "map";
 
@@ -30,8 +29,7 @@ export function MapView() {
   }, [selectedId]);
   useLayoutEffect(() => { markSearch(searchResult(query).boxes); }, [query]);
   useLayoutEffect(() => { const r = filterResult(filters); markFilter(r.states, r.active); }, [filters]);
-  useLayoutEffect(() => { paintTags(colorBy === "family" ? null : colorBy); }, [colorBy]);
-  // the filter bar changes the map's height; the sim burns no frames while another view covers it
+  // the explorer changes the map's width; the sim burns no frames while another view covers it
   useLayoutEffect(() => { pauseMap(!visible); if (visible) fit(); }, [visible, filtersOpen]);
 
   useEffect(() => {

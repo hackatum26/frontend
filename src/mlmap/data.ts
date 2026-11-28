@@ -172,3 +172,7 @@ export const lecBoxes = (l: Lecture): string[] => uniq([...l.entries.map((e) => 
 /** box id → lectures explaining or exercising it */
 export const boxLectures = new Map<string, Lecture[]>();
 for (const l of LECTURES) for (const id of uniq(l.entries.map((e) => e.box))) pushTo(boxLectures, id, l);
+
+/** box id → keys of the lectures covering it (the lecture filter) */
+export const boxLecKeys = new Map<string, string[]>();
+for (const l of LECTURES) for (const id of lecBoxes(l)) pushTo(boxLecKeys, id, l.key);

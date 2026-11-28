@@ -7,12 +7,11 @@ export interface Settings {
   root: string;     // data folder the file links point into ("" = none: file links render as plain text)
   vault: string;    // Obsidian vault for [[Note#heading]] links
   view: View;
-  colorBy: string;  // "family" or a facet id
   filtersOpen: boolean;
   lecTab: string;   // lectures view: "all" or a course id
 }
 
-export const DEFAULTS: Settings = { root: "", vault: "WS26:27", view: "map", colorBy: "family", filtersOpen: false, lecTab: "all" };
+export const DEFAULTS: Settings = { root: "", vault: "WS26:27", view: "map", filtersOpen: false, lecTab: "all" };
 const KEY = "mlmap.settings";
 
 function load(): Settings {

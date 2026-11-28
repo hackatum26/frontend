@@ -1,14 +1,13 @@
-// The top bar (views, search, filter toggle, colour, zoom, settings), the filter bar and the map legend.
-import type { CSSProperties, RefObject } from "react";
+// The top bar (views, search, zoom, settings) and the map legend.
+import type { RefObject } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useTheme } from "@/theme";
 import { QUIZ_PATH, isQuizPath, mapUrl, rememberMapHash } from "@/game/quizRoute";
-import { COURSES, FACETS, FAMILIES, STAR_LEGEND, courseColor, courseShort, facetValue, familyColor, root, tagCount, treeNodes } from "../data";
-import { filterResult } from "../filters";
+import { root } from "../data";
 import { fit, zoomBy } from "../map";
 import { searchResult } from "../search";
 import { VIEWS, type View } from "../settings";
-import { clearFilters, select, setFilter, setState, setView, useStore } from "../store";
+import { select, setState, setView, useStore } from "../store";
 
 const VIEW_LABELS: Record<View, [string, string]> = {
   map: ["Map", "Lineage map (V)"],
@@ -16,16 +15,9 @@ const VIEW_LABELS: Record<View, [string, string]> = {
   upload: ["Upload", "Add a lecture's sources (V)"],
 };
 
-const Dot = ({ facet, value }: { facet: string; value: string }) =>
-  <i className="dot" style={{ background: facetValue.get(`${facet}:${value}`)?.color }} />;
-
 export function Topbar({ onSettings, searchRef }: { onSettings: () => void; searchRef: RefObject<HTMLInputElement | null> }) {
   const view = useStore((s) => s.view);
   const query = useStore((s) => s.query);
-  const colorBy = useStore((s) => s.colorBy);
-  const filtersOpen = useStore((s) => s.filtersOpen);
-  const filters = useStore((s) => s.filters);
-  const { active, count } = filterResult(filters);
   // The Quiz tab (src/game) is a route of its own, shown on top of the map.
   const navigate = useNavigate();
   const onQuiz = isQuizPath(useLocation().pathname);
@@ -49,7 +41,7 @@ export function Topbar({ onSettings, searchRef }: { onSettings: () => void; sear
             navigate(QUIZ_PATH);
           }}>Quiz</button>
       </div>
-      {/* Search, filter and colouring belong to the map; the Quiz tab doesn't use them. */}
+      {/* Search belongs to the map; the Quiz tab doesn't use it. */}
       {!onQuiz && <div className="search">
         <input id="search" ref={searchRef} type="search" placeholder="Search… (/)" autoComplete="off" aria-label="Search methods"
           value={query}
@@ -64,18 +56,6 @@ export function Topbar({ onSettings, searchRef }: { onSettings: () => void; sear
             }
           }} />
       </div>}
-      {!onQuiz && (
-        <button className="btn btn-filter" aria-expanded={filtersOpen} aria-controls="filterbar" data-count={active ? String(count) : ""}
-          onClick={() => setState({ filtersOpen: !filtersOpen })}>Filter</button>
-      )}
-      {!onQuiz && (
-        <label className="colorby">Colour by{" "}
-          <select id="color-by" value={colorBy} onChange={(e) => setState({ colorBy: e.target.value })}>
-            <option value="family">Family</option>
-            {FACETS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-          </select>
-        </label>
-      )}
       <div className="actions">
         {!onQuiz && (
           <>
@@ -100,50 +80,12 @@ function ThemeButton() {
   );
 }
 
-export function Filterbar() {
-  const open = useStore((s) => s.filtersOpen);
-  const filters = useStore((s) => s.filters);
-  const { active } = filterResult(filters);
-  return (
-    <div className="filterbar" id="filterbar" hidden={!open}>
-      {FACETS.map((f) => (
-        <div className="fb-row" key={f.id}>
-          <span className="fb-label">{f.label}</span>
-          <div className="fb-chips">
-            {f.values.map((v) => (
-              <button key={v.id} className="fchip" aria-pressed={!!filters[f.id]?.includes(v.id)} onClick={() => setFilter(f.id, v.id)}>
-                <Dot facet={f.id} value={v.id} />{v.label} <small>{tagCount.get(`${f.id}:${v.id}`)}</small>
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-      <button className="btn btn-small" id="fb-clear" hidden={!active} onClick={clearFilters}>Clear filters</button>
-    </div>
-  );
-}
-
-export function MatchCount() {
-  const filters = useStore((s) => s.filters);
-  const { active, hit } = filterResult(filters);
-  return <div className="match-count" id="match-count" hidden={!active}>{active && `${hit.size} of ${treeNodes.length} boxes match`}</div>;
-}
-
 export function Legend() {
   const view = useStore((s) => s.view);
-  const colorBy = useStore((s) => s.colorBy);
   if (view !== "map") return null;
-  const facet = FACETS.find((f) => f.id === colorBy);
   return (
     <div className="legend" id="legend">
-      {facet
-        ? facet.values.map((x) => (
-          <button key={x.id} className="lg-btn" onClick={() => setFilter(facet.id, x.id)}><Dot facet={facet.id} value={x.id} />{x.label}</button>
-        ))
-        : FAMILIES.map((f) => <span key={f.id}><i className="sw" style={{ "--g": familyColor(f) } as CSSProperties} />{f.label}</span>)}
       <span><i className="ln" />is a kind of</span><span><i className="ln ln-dot" />related</span>
-      {COURSES.map((c) => <span key={c.id}><i className="cov" style={{ background: courseColor(c.id) }} />{courseShort(c.id)}</span>)}
-      <span>{STAR_LEGEND}</span>
     </div>
   );
 }

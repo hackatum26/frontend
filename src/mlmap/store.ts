@@ -4,7 +4,8 @@
 // A box opens as a full-size page on top of the current view (map, concepts or lectures); "back" always
 // closes it, back to that view, regardless of how many boxes were opened from one another in between.
 import { useSyncExternalStore } from "react";
-import { byId, ensureQuestions, lecByKey, lecQuestions, qKey, qOwner, questionsOf, root, LECTURES, FACETS } from "./data";
+import { byId, ensureQuestions, lecByKey, lecQuestions, qKey, qOwner, questionsOf, root, LECTURES } from "./data";
+import { LEC } from "./filters";
 import { reveal } from "./map";
 import { VIEWS, saveSettings, settings, type Settings, type View } from "./settings";
 import type { Lecture } from "@/api/types";
@@ -32,7 +33,7 @@ export interface AppState extends Settings {
   lectureKey: string | null;
   question: QuestionView | null;
   answerShown: boolean;
-  filters: Record<string, string[]>;   // facet id → selected values
+  filters: Record<string, string[]>;   // reserved keys (filters.ts) → selected values; today just LEC
   query: string;
   scroll: ScrollRequest | null;
 }
@@ -40,7 +41,7 @@ export interface AppState extends Settings {
 let state: AppState = {
   ...settings,
   selectedId: root.id, page: null, lectureKey: null, question: null, answerShown: false,
-  filters: Object.fromEntries(FACETS.map((f) => [f.id, []])), query: "", scroll: null,
+  filters: { [LEC]: [] }, query: "", scroll: null,
 };
 const listeners = new Set<() => void>();
 const PERSISTED = Object.keys(settings) as (keyof Settings)[];
@@ -103,14 +104,12 @@ export function goBack(): void {
 }
 
 // ───────── filters ─────────
-/** Toggle one tag; `only`: show just this tag (and colour by its facet). */
-export function setFilter(facet: string, value: string, only = false): void {
-  const cur = state.filters[facet];
+/** Toggle one value of a filter key (today only LEC: lecture keys). */
+export function setFilter(key: string, value: string): void {
+  const cur = state.filters[key];
   if (!cur) return;
-  const filters = only
-    ? { ...Object.fromEntries(Object.keys(state.filters).map((k) => [k, []])), [facet]: [value] }
-    : { ...state.filters, [facet]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] };
-  setState({ filters, filtersOpen: true, ...(only ? { colorBy: facet } : {}) });
+  const filters = { ...state.filters, [key]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] };
+  setState({ filters, filtersOpen: true });
 }
 export const clearFilters = (): void => setState({ filters: Object.fromEntries(Object.keys(state.filters).map((k) => [k, []])) });
 
