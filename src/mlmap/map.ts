@@ -244,7 +244,8 @@ function placeStacks(): void {
     let cx = p.x - colsW / 2;
     const top = p.y + p.h / 2 + ROW_GAP;
     for (const col of p.cols) {
-      col.trunkX = cx + STACK_TRUNK;
+      col.trunkX = cx - STACK_TRUNK;   // left of the items (not inside them), so the elbow into the
+                                       // first item always bends forward instead of doubling back
       let cy = top;
       for (const item of col.items) cy = placeStack(item, cx, cy) + STACK_GAP;
       cx += col.w + COL_GAP;
