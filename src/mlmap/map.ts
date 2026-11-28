@@ -464,9 +464,11 @@ function renderEdges(): void {
       const cg = G(c);
       if (!cg.vis) continue;
       const x1 = g.x, y1 = g.y + g.h / 2 + 2;
-      const x2 = cg.x, y2 = cg.y - cg.h / 2 - 2;
+      const x2 = cg.x, y2b = cg.y - cg.h / 2 - 2;
+      const STUB = 14;   // straight run right before the tip, so the arrowhead reads as perpendicular
+      const y2 = y2b - STUB;
       const k = Math.max(18, (y2 - y1) * 0.5);
-      edge(`M${x1.toFixed(1)},${y1.toFixed(1)} C${x1.toFixed(1)},${(y1 + k).toFixed(1)} ${x2.toFixed(1)},${(y2 - k).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+      edge(`M${x1.toFixed(1)},${y1.toFixed(1)} C${x1.toFixed(1)},${(y1 + k).toFixed(1)} ${x2.toFixed(1)},${(y2 - k).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} L${x2.toFixed(1)},${y2b.toFixed(1)}`);
     }
   }
 }
