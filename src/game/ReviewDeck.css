@@ -1,0 +1,230 @@
+.deck {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.deck-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.deck-counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.deck-count {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 8px;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  background: var(--card-bg);
+
+  .value {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--text-h);
+  }
+  .label {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  &.good {
+    border-color: var(--good-strong);
+    background: var(--good-bg);
+    .value {
+      color: var(--good);
+    }
+  }
+  &.bad {
+    border-color: var(--bad-strong);
+    background: var(--bad-bg);
+    .value {
+      color: var(--bad);
+    }
+  }
+}
+
+.deck-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+  &:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.chip-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--muted-bg);
+  font-size: 12px;
+  text-align: center;
+}
+
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.empty {
+  padding: 16px;
+  text-align: center;
+}
+
+.deck-card {
+  border: 2px solid var(--border);
+  border-left-width: 6px;
+  border-radius: 14px;
+  background: var(--card-bg);
+
+  &.status-correct {
+    border-left-color: var(--good-strong);
+  }
+  &.status-wrong {
+    border-left-color: var(--bad-strong);
+  }
+
+  summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--text-h);
+    font-weight: 600;
+    line-height: 1.4;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &::after {
+      content: '▸';
+      margin-left: auto;
+      transition: transform 0.2s;
+    }
+  }
+  &[open] summary::after {
+    transform: rotate(90deg);
+  }
+}
+
+.status-pill {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  background: var(--muted-bg);
+  color: var(--text);
+
+  &.correct {
+    background: var(--good-bg);
+    color: var(--good);
+  }
+  &.wrong {
+    background: var(--bad-bg);
+    color: var(--bad);
+  }
+}
+
+.deck-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 14px;
+}
+
+.deck-card-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--muted-bg);
+
+  .face-text {
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .face-answer {
+    font-size: 17px;
+  }
+}
+
+.deck-card-stats {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.game .reset {
+  align-self: center;
+  color: var(--text);
+}
+
+.practice-left {
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.face-options {
+  margin: 0;
+  padding-left: 22px;
+  text-align: left;
+  color: var(--text-h);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.lecture-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip-count.chip-wrong {
+  background: var(--bad-strong);
+  color: #fff;
+}

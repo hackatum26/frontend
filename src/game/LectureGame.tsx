@@ -1,83 +1,143 @@
-import { useEffect, useReducer, useState, type Dispatch } from 'react'
-import { CARDS, LECTURE, type Card } from './questions.ts'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  MAX_HEARTS,
+  BLOOM_LEVELS,
+  LECTURES,
+  cardsById,
+  getLecture,
+  pickSessionCards,
+  type BloomLevel,
+  type Card,
+} from './questions.ts'
+import { setCurrentLecture, useCurrentLecture } from './currentLecture.ts'
+import {
+  POINTS_PER_CORRECT,
+  streakBonus,
+  SESSION_SIZE,
   currentCard,
-  initialState,
   isReview,
+  loadSession,
   reducer,
+  saveSession,
   timeLimit,
   type Action,
   type GameState,
-  type Rating,
+  type Result,
 } from './gameState.ts'
+import { recordResult } from './progress.ts'
+import { addPoints } from './rewards.ts'
+import { loadJson, saveJson } from './storage.ts'
+import Mascot from './Mascot.tsx'
+import { mascotLine, type Mood } from './mascotLines.ts'
+import { CardAnswer, CardMeta, FlipCard } from './ui.tsx'
 import './LectureGame.css'
 
 const SHAPES = ['▲', '◆', '●', '■']
 const TILE_COLORS = ['red', 'blue', 'yellow', 'green']
+const LEVELS_KEY = 'dbquest.levels.v1'
 
-const CHOICE_RATINGS: { rating: Rating; label: string; hint: string }[] = [
-  { rating: 'again', label: 'Guessed', hint: 'show again' },
-  { rating: 'good', label: 'Good', hint: 'knew it' },
-  { rating: 'easy', label: 'Easy', hint: '+5 XP' },
-]
+type Act = (action: Action) => void
 
-const FLASHCARD_RATINGS: { rating: Rating; label: string; hint: string }[] = [
-  { rating: 'again', label: 'Again', hint: 'show again' },
-  { rating: 'hard', label: 'Hard', hint: '+5 XP' },
-  { rating: 'good', label: 'Good', hint: '+10 XP' },
-  { rating: 'easy', label: 'Easy', hint: '+15 XP' },
-]
+function loadLevels(): BloomLevel[] {
+  const saved = loadJson<BloomLevel[]>(LEVELS_KEY)
+  const valid = saved?.filter((l) => BLOOM_LEVELS.some((b) => b.id === l))
+  return valid && valid.length > 0 ? valid : BLOOM_LEVELS.map((l) => l.id)
+}
 
 export default function LectureGame() {
-  const [state, dispatch] = useReducer(reducer, undefined, initialState)
+  const [state, setState] = useState<GameState>(loadSession)
+  const stateRef = useRef(state)
+  const [levels, setLevels] = useState<BloomLevel[]>(loadLevels)
+  const lectureId = useCurrentLecture()
   const [now, setNow] = useState(() => Date.now())
+
+  // Runs the reducer, saves the session and records the result for the My Cards tab.
+  const act = useCallback<Act>((action) => {
+    const prev = stateRef.current
+    const next = reducer(prev, action)
+    if (next === prev) return
+    stateRef.current = next
+    setState(next)
+    saveSession(next)
+    if (prev.phase === 'question' && next.phase === 'feedback' && next.result) {
+      recordResult(currentCard(prev).id, next.result.correct)
+      // Points also go into the wallet for the Mascots tab.
+      if (next.result.correct) addPoints(next.result.points)
+    }
+  }, [])
+
+  const startNew = useCallback(() => {
+    act({
+      type: 'start',
+      lectureId,
+      cardIds: pickSessionCards(lectureId, levels, SESSION_SIZE),
+      at: Date.now(),
+    })
+  }, [act, levels, lectureId])
+
+  const resume = useCallback(() => {
+    // Show the paused session's lecture in My Cards too.
+    setCurrentLecture(stateRef.current.lectureId)
+    act({ type: 'resume', at: Date.now() })
+  }, [act])
 
   const inRound = state.phase === 'question' || state.phase === 'feedback'
   const card = inRound ? currentCard(state) : null
   const timedCard = state.phase === 'question' && card && card.kind !== 'flashcard' ? card : null
 
-  // Kahoot countdown: tick while a timed question is open, time out at zero.
+  // Countdown: tick while a timed question is open, time out at zero.
   useEffect(() => {
     if (!timedCard) return
     const limit = timeLimit(timedCard)
     const id = window.setInterval(() => {
       const t = Date.now()
       setNow(t)
-      if (t - state.startedAt >= limit) dispatch({ type: 'answer', choice: null, at: t })
+      if (t - state.startedAt >= limit) act({ type: 'answer', choice: null, at: t })
     }, 100)
     return () => window.clearInterval(id)
-  }, [timedCard, state.startedAt])
+  }, [timedCard, state.startedAt, act])
 
-  useKeyboard(state, dispatch)
+  useKeyboard(state, act, startNew, resume)
+
+  const changeLevels = (next: BloomLevel[]) => {
+    setLevels(next)
+    saveJson(LEVELS_KEY, next)
+  }
 
   return (
     <section className="game">
-      {inRound && <StatusBar state={state} />}
+      {inRound && <StatusBar state={state} onPause={() => act({ type: 'pause' })} />}
 
-      {state.phase === 'intro' && <Intro onStart={() => dispatch({ type: 'start', at: Date.now() })} />}
+      {(state.phase === 'intro' || state.phase === 'paused') && (
+        <Intro
+          state={state}
+          lectureId={lectureId}
+          levels={levels}
+          onLevelsChange={changeLevels}
+          onStart={startNew}
+          onResume={resume}
+          act={act}
+        />
+      )}
 
       {card && card.kind !== 'flashcard' && (
         <ChoiceRound
           card={card}
           state={state}
           remaining={timeLimit(card) - Math.max(0, now - state.startedAt)}
-          dispatch={dispatch}
+          act={act}
         />
       )}
 
-      {card && card.kind === 'flashcard' && (
-        <FlashcardRound card={card} state={state} dispatch={dispatch} />
-      )}
+      {card && card.kind === 'flashcard' && <FlashcardRound card={card} state={state} act={act} />}
 
-      {(state.phase === 'finished' || state.phase === 'gameover') && (
-        <Summary state={state} onRestart={() => dispatch({ type: 'start', at: Date.now() })} />
+      {state.phase === 'finished' && (
+        <Summary state={state} onNewLesson={() => act({ type: 'quit' })} />
       )}
     </section>
   )
 }
 
-function useKeyboard(state: GameState, dispatch: Dispatch<Action>) {
+function useKeyboard(state: GameState, act: Act, startNew: () => void, resume: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -86,26 +146,24 @@ function useKeyboard(state: GameState, dispatch: Dispatch<Action>) {
       let handled = true
 
       if (state.phase === 'intro' && e.key === 'Enter') {
-        dispatch({ type: 'start', at })
+        startNew()
+      } else if (state.phase === 'paused' && e.key === 'Enter') {
+        resume()
+      } else if ((state.phase === 'question' || state.phase === 'feedback') && e.key === 'Escape') {
+        act({ type: 'pause' })
       } else if (state.phase === 'question') {
         const card = currentCard(state)
         if (card.kind !== 'flashcard' && digit >= 0 && digit < (card.options?.length ?? 0)) {
-          dispatch({ type: 'answer', choice: digit, at })
+          act({ type: 'answer', choice: digit, at })
         } else if (card.kind === 'flashcard' && !state.flipped && (e.key === ' ' || e.key === 'Enter')) {
-          dispatch({ type: 'flip' })
-        } else if (card.kind === 'flashcard' && state.flipped && FLASHCARD_RATINGS[digit]) {
-          dispatch({ type: 'rate', rating: FLASHCARD_RATINGS[digit].rating, at })
+          act({ type: 'flip' })
+        } else if (card.kind === 'flashcard' && state.flipped && (digit === 0 || digit === 1)) {
+          act({ type: 'grade', knew: digit === 1 })
         } else {
           handled = false
         }
-      } else if (state.phase === 'feedback') {
-        if (state.result?.correct && CHOICE_RATINGS[digit]) {
-          dispatch({ type: 'rate', rating: CHOICE_RATINGS[digit].rating, at })
-        } else if (!state.result?.correct && e.key === 'Enter') {
-          dispatch({ type: 'next', at })
-        } else {
-          handled = false
-        }
+      } else if (state.phase === 'feedback' && e.key === 'Enter') {
+        act({ type: 'next', at })
       } else {
         handled = false
       }
@@ -114,99 +172,271 @@ function useKeyboard(state: GameState, dispatch: Dispatch<Action>) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state, dispatch])
+  }, [state, act, startNew, resume])
 }
 
-function Intro({ onStart }: { onStart: () => void }) {
+// ---------- Intro: pick Bloom levels, or resume a paused session ----------
+
+interface IntroProps {
+  state: GameState
+  lectureId: string
+  levels: BloomLevel[]
+  onLevelsChange: (levels: BloomLevel[]) => void
+  onStart: () => void
+  onResume: () => void
+  act: Act
+}
+
+function Intro({ state, lectureId, levels, onLevelsChange, onStart, onResume, act }: IntroProps) {
+  const paused = state.phase === 'paused'
+  const lecture = getLecture(lectureId)
+  const available = lecture.cards.filter((c) => levels.includes(c.bloom)).length
+  const sessionSize = Math.min(available, SESSION_SIZE)
+
+  const toggle = (level: BloomLevel) => {
+    const next = levels.includes(level) ? levels.filter((l) => l !== level) : [...levels, level]
+    // Keep the levels in Bloom order.
+    onLevelsChange(BLOOM_LEVELS.map((l) => l.id).filter((id) => next.includes(id)))
+  }
+
   return (
     <div className="intro">
-      <p className="eyebrow">{LECTURE.course}</p>
-      <h1 className="intro-title">{LECTURE.title}</h1>
-      <p className="intro-text">{LECTURE.intro}</p>
+      {paused && (
+        <div className="resume-card">
+          <Mascot mood="idle" message="Welcome back! Shall we pick up where you left off?" size={96} />
+          <div className="resume-row">
+            <span>
+              {getLecture(state.lectureId).course} · Question {state.mastered.length + 1} of{' '}
+              {state.cardIds.length} · 🔥 {state.streak} · {state.points} points
+            </span>
+            <div className="resume-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => act({ type: 'quit' })}
+              >
+                Discard
+              </button>
+              <button type="button" className="btn btn-primary" onClick={onResume}>
+                Continue
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-      <ul className="modes">
+      <fieldset className="lectures">
+        <legend>Choose a lecture</legend>
+        <div className="lecture-grid">
+          {LECTURES.map((l) => {
+            const selected = l.id === lectureId
+            return (
+              <button
+                key={l.id}
+                type="button"
+                className={selected ? 'lecture selected' : 'lecture'}
+                aria-pressed={selected}
+                onClick={() => setCurrentLecture(l.id)}
+              >
+                <span className="lecture-course">{l.course}</span>
+                <strong className="lecture-title">{l.title}</strong>
+                <span className="level-count">{l.cards.length} questions</span>
+              </button>
+            )
+          })}
+        </div>
+      </fieldset>
+
+      <div className="lecture-intro">
+        <p className="eyebrow">{lecture.course}</p>
+        <h1 className="intro-title">{lecture.title}</h1>
+        <p className="intro-text">{lecture.intro}</p>
+      </div>
+
+      <fieldset className="levels">
+        <legend>Choose your difficulty (Bloom levels)</legend>
+        <div className="level-grid">
+          {BLOOM_LEVELS.map((level, i) => {
+            const selected = levels.includes(level.id)
+            const count = lecture.cards.filter((c) => c.bloom === level.id).length
+            return (
+              <button
+                key={level.id}
+                type="button"
+                className={selected ? `level bloom-${i + 1} selected` : `level bloom-${i + 1}`}
+                aria-pressed={selected}
+                onClick={() => toggle(level.id)}
+              >
+                <span className="level-head">
+                  <span className="level-num">{i + 1}</span>
+                  <strong>{level.label}</strong>
+                  <span className="level-check" aria-hidden="true">{selected ? '✓' : ''}</span>
+                </span>
+                <span className="level-desc">{level.description}</span>
+                <span className="level-count">{count} questions</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="level-shortcuts">
+          <button type="button" className="link" onClick={() => onLevelsChange(['remember', 'understand'])}>
+            Easy
+          </button>
+          <button type="button" className="link" onClick={() => onLevelsChange(['apply', 'analyze'])}>
+            Medium
+          </button>
+          <button type="button" className="link" onClick={() => onLevelsChange(['evaluate', 'create'])}>
+            Hard
+          </button>
+          <button
+            type="button"
+            className="link"
+            onClick={() => onLevelsChange(BLOOM_LEVELS.map((l) => l.id))}
+          >
+            All
+          </button>
+        </div>
+      </fieldset>
+
+      <ul className="rules">
         <li>
-          <span className="mode-icon" aria-hidden="true">⏱️</span>
-          <strong>Answer fast</strong>
-          <span>Quicker answers and streaks earn more points.</span>
+          ✅ {POINTS_PER_CORRECT} points for every correct answer
         </li>
         <li>
-          <span className="mode-icon" aria-hidden="true">❤️</span>
-          <strong>Three hearts</strong>
-          <span>Each wrong answer or timeout costs a heart. Keep your streak going.</span>
+          🔥 Streak bonus
         </li>
         <li>
-          <span className="mode-icon" aria-hidden="true">🃏</span>
-          <strong>Rate your cards</strong>
-          <span>Cards you miss or rate “Again” come back a few cards later.</span>
+          🪙 Spend your points on new mascots in the{' '}
+          <a href="#mascots">Mascots</a> tab
         </li>
+        <li>💥 A wrong answer or a timeout resets your streak</li>
+        <li>🔁 Missed cards come back later and land in “My Cards”</li>
       </ul>
 
-      <button type="button" className="btn btn-primary btn-large" onClick={onStart}>
-        Start lesson · {CARDS.length} cards
+      <button
+        type="button"
+        className={paused ? 'btn btn-secondary btn-large' : 'btn btn-primary btn-large'}
+        onClick={onStart}
+        disabled={sessionSize === 0}
+      >
+        {sessionSize === 0
+          ? 'Pick at least one level'
+          : `${paused ? 'Start a new lesson' : 'Start lesson'} · ${sessionSize} questions`}
       </button>
-      <p className="key-hint">Keyboard: 1–4 to answer or rate, Space to flip, Enter to continue</p>
+      <p className="key-hint">
+        Keyboard: 1–4 to answer, Space to flip, Enter to continue, Esc to pause
+      </p>
     </div>
   )
 }
 
-function StatusBar({ state }: { state: GameState }) {
-  const progress = state.mastered.length / CARDS.length
+// ---------- During a round ----------
+
+function StatusBar({ state, onPause }: { state: GameState; onPause: () => void }) {
+  const total = state.cardIds.length
   return (
     <header className="status">
-      <div
-        className="progress"
-        role="progressbar"
-        aria-label="Cards mastered"
-        aria-valuemin={0}
-        aria-valuemax={CARDS.length}
-        aria-valuenow={state.mastered.length}
-      >
-        <div className="progress-fill" style={{ width: `${progress * 100}%` }} />
+      <div className="status-top">
+        <button type="button" className="btn btn-ghost btn-small" onClick={onPause} title="Pause (Esc)">
+          ⏸ Pause
+        </button>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label="Questions answered correctly"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={state.mastered.length}
+        >
+          <div className="progress-fill" style={{ width: `${(state.mastered.length / total) * 100}%` }} />
+        </div>
       </div>
       <div className="stats">
-        <span className="stat hearts" aria-label={`${state.hearts} of ${MAX_HEARTS} hearts left`}>
-          {Array.from({ length: MAX_HEARTS }, (_, i) => (
-            <span key={i} className={i < state.hearts ? 'heart' : 'heart lost'} aria-hidden="true">
-              ❤️
-            </span>
-          ))}
-        </span>
         <span className={state.streak >= 2 ? 'stat streak hot' : 'stat streak'} title="Streak">
           🔥 {state.streak}
         </span>
-        <span className="stat" title="XP">⚡ {state.xp} XP</span>
-        <span className="stat score" title="Points">{state.score.toLocaleString()} pts</span>
+        {state.streak >= 1 &&
+          (state.phase === 'feedback' && state.result?.correct ? (
+            <span className="stat multiplier" title="Streak bonus for the next correct answer">
+              NEXT +{streakBonus(state.streak)}
+            </span>
+          ) : (
+            <span className="stat multiplier" title="Streak bonus if this answer is correct">
+              NOW +{streakBonus(state.streak)}
+            </span>
+          ))}
+        <span className="stat score">{state.points} points</span>
       </div>
     </header>
   )
 }
 
-function CardMeta({ card, review }: { card: Card; review: boolean }) {
+function moodFor(state: GameState): Mood {
+  if (state.phase !== 'feedback' || !state.result) return 'idle'
+  return state.result.correct ? 'happy' : 'sad'
+}
+
+function RoundMascot({ state }: { state: GameState }) {
+  const mood = moodFor(state)
+  const seed = state.answered + state.pos
+  return <Mascot mood={mood} message={mascotLine(mood, seed)} size={110} variant={state.answered} />
+}
+
+function Feedback({ card, result, act }: { card: Card; result: Result; act: Act }) {
+  let title = 'Correct!'
+  if (!result.correct) {
+    if (card.kind === 'flashcard') title = 'No problem, practice makes perfect.'
+    else if (result.choice === null) title = 'Time’s up!'
+    else title = 'Not quite.'
+  }
+
   return (
-    <div className="card-meta">
-      <span className="badge">{card.topic}</span>
-      {review && <span className="badge badge-review">Review</span>}
+    <div className={result.correct ? 'feedback good' : 'feedback bad'} role="status">
+      <div className="feedback-head">
+        <strong>{title}</strong>
+        <span className="reward">
+          {result.correct
+            ? `+${result.points} points (${POINTS_PER_CORRECT} for the correct answer` +
+              (result.bonus > 0 ? ` + ${result.bonus} streak bonus)` : ')')
+            : 'Streak lost · this card comes back later'}
+        </span>
+      </div>
+      {card.kind !== 'flashcard' && (
+        <>
+          {!result.correct && card.options && card.answer !== undefined && (
+            <p className="feedback-answer">
+              Correct answer: <strong>{card.options[card.answer]}</strong>
+            </p>
+          )}
+          <p className="explanation">{card.explanation}</p>
+        </>
+      )}
+      <button
+        type="button"
+        className={result.correct ? 'btn btn-primary' : 'btn btn-danger'}
+        onClick={() => act({ type: 'next', at: Date.now() })}
+      >
+        Continue
+      </button>
     </div>
   )
 }
 
-interface ChoiceRoundProps {
+interface RoundProps {
   card: Card
   state: GameState
-  remaining: number
-  dispatch: Dispatch<Action>
+  act: Act
 }
 
-function ChoiceRound({ card, state, remaining, dispatch }: ChoiceRoundProps) {
+function ChoiceRound({ card, state, remaining, act }: RoundProps & { remaining: number }) {
   const answered = state.phase === 'feedback'
   const result = state.result
   const limit = timeLimit(card)
-  const shown = answered ? 0 : Math.max(0, remaining)
+  const shown = answered ? 0 : Math.min(limit, Math.max(0, remaining))
   const options = card.options ?? []
 
   return (
-    <div className="round" key={`${state.pos}`}>
+    <div className="round" key={state.pos}>
       <CardMeta card={card} review={isReview(state)} />
 
       {!answered && (
@@ -236,7 +466,7 @@ function ChoiceRound({ card, state, remaining, dispatch }: ChoiceRoundProps) {
               type="button"
               className={`tile tile-${TILE_COLORS[i]} ${tileState}`}
               disabled={answered}
-              onClick={() => dispatch({ type: 'answer', choice: i, at: Date.now() })}
+              onClick={() => act({ type: 'answer', choice: i, at: Date.now() })}
             >
               <span className="tile-shape" aria-hidden="true">{SHAPES[i]}</span>
               <span className="tile-text">{option}</span>
@@ -247,95 +477,56 @@ function ChoiceRound({ card, state, remaining, dispatch }: ChoiceRoundProps) {
         })}
       </div>
 
-      {answered && result && (
-        <div className={result.correct ? 'feedback good' : 'feedback bad'} role="status">
-          <div className="feedback-head">
-            <strong>
-              {result.correct
-                ? 'Correct!'
-                : result.choice === null
-                  ? 'Time’s up!'
-                  : 'Not quite.'}
-            </strong>
-            {result.correct ? (
-              <span className="reward">
-                +{result.points} pts · +{result.xp} XP
-              </span>
-            ) : (
-              <span className="reward">−1 ❤️ · this card comes back later</span>
-            )}
-          </div>
-          {!result.correct && (
-            <p className="feedback-answer">
-              Correct answer: <strong>{options[card.answer ?? 0]}</strong>
-            </p>
-          )}
-          <p className="explanation">{card.explanation}</p>
-
-          {result.correct ? (
-            <>
-              <p className="rate-label">How well did you know it?</p>
-              <RatingButtons
-                ratings={CHOICE_RATINGS}
-                onRate={(rating) => dispatch({ type: 'rate', rating, at: Date.now() })}
-              />
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={() => dispatch({ type: 'next', at: Date.now() })}
-            >
-              Continue
-            </button>
-          )}
-        </div>
-      )}
+      <RoundMascot state={state} />
+      {answered && result && <Feedback card={card} result={result} act={act} />}
     </div>
   )
 }
 
-interface FlashcardRoundProps {
-  card: Card
-  state: GameState
-  dispatch: Dispatch<Action>
-}
-
-function FlashcardRound({ card, state, dispatch }: FlashcardRoundProps) {
+function FlashcardRound({ card, state, act }: RoundProps) {
+  const answered = state.phase === 'feedback'
   return (
-    <div className="round" key={`${state.pos}`}>
+    <div className="round" key={state.pos}>
       <CardMeta card={card} review={isReview(state)} />
-      <p className="eyebrow">Flashcard · try to recall before flipping</p>
+      <p className="eyebrow">Flashcard · answer in your head, then flip</p>
 
-      <button
-        type="button"
-        className={state.flipped ? 'flashcard flipped' : 'flashcard'}
-        onClick={() => dispatch({ type: 'flip' })}
-        aria-label={state.flipped ? 'Answer shown' : 'Flip card to show the answer'}
-      >
-        <span className="flashcard-inner">
-          <span className="flashcard-face front">
-            <span className="face-label">Question</span>
-            <span className="face-text">{card.prompt}</span>
-            <span className="face-hint">Click or press Space to flip</span>
-          </span>
-          <span className="flashcard-face back">
-            <span className="face-label">Answer</span>
-            <span className="face-text">{card.explanation}</span>
-          </span>
-        </span>
-      </button>
+      <FlipCard
+        flipped={state.flipped}
+        onFlip={() => act({ type: 'flip' })}
+        front={<span className="face-text">{card.prompt}</span>}
+        back={<CardAnswer card={card} />}
+      />
 
-      {state.flipped ? (
-        <>
-          <p className="rate-label">How well did you remember it?</p>
-          <RatingButtons
-            ratings={FLASHCARD_RATINGS}
-            onRate={(rating) => dispatch({ type: 'rate', rating, at: Date.now() })}
-          />
-        </>
-      ) : (
-        <button type="button" className="btn btn-primary" onClick={() => dispatch({ type: 'flip' })}>
+      <RoundMascot state={state} />
+
+      {answered && state.result && <Feedback card={card} result={state.result} act={act} />}
+      {!answered && state.flipped && (
+        <div className="grade">
+          <p className="rate-label">Did you know it?</p>
+          <div className="ratings">
+            <button
+              type="button"
+              className="btn rating rating-again"
+              onClick={() => act({ type: 'grade', knew: false })}
+            >
+              <span className="rating-label">
+                <kbd>1</kbd> Didn’t know
+              </span>
+            </button>
+            <button
+              type="button"
+              className="btn rating rating-good"
+              onClick={() => act({ type: 'grade', knew: true })}
+            >
+              <span className="rating-label">
+                <kbd>2</kbd> Knew it
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+      {!answered && !state.flipped && (
+        <button type="button" className="btn btn-primary" onClick={() => act({ type: 'flip' })}>
           Show answer
         </button>
       )}
@@ -343,55 +534,29 @@ function FlashcardRound({ card, state, dispatch }: FlashcardRoundProps) {
   )
 }
 
-function RatingButtons({
-  ratings,
-  onRate,
-}: {
-  ratings: { rating: Rating; label: string; hint: string }[]
-  onRate: (rating: Rating) => void
-}) {
-  return (
-    <div className="ratings">
-      {ratings.map((r, i) => (
-        <button
-          key={r.rating}
-          type="button"
-          className={`btn rating rating-${r.rating}`}
-          onClick={() => onRate(r.rating)}
-        >
-          <span className="rating-label">
-            <kbd>{i + 1}</kbd> {r.label}
-          </span>
-          <span className="rating-hint">{r.hint}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
+// ---------- End of a lesson ----------
 
-function Summary({ state, onRestart }: { state: GameState; onRestart: () => void }) {
-  const won = state.phase === 'finished'
+function Summary({ state, onNewLesson }: { state: GameState; onNewLesson: () => void }) {
   const accuracy = state.answered ? Math.round((state.correct / state.answered) * 100) : 0
-  const reviewCards = CARDS.filter((c) => state.struggled.includes(c.id))
+  const missed = state.missed.map((id) => cardsById.get(id)!).filter(Boolean)
 
   return (
     <div className="summary">
-      <div className="summary-icon" aria-hidden="true">{won ? '🏆' : '💔'}</div>
-      <h1 className="intro-title">{won ? 'Lesson complete!' : 'Out of hearts'}</h1>
-      <p className="intro-text">
-        {won
-          ? 'The kingdom’s data is safe. Archmage Tabula is impressed.'
-          : `You mastered ${state.mastered.length} of ${CARDS.length} cards. The dragons got this round. Try again!`}
-      </p>
+      <Mascot
+        mood={state.missed.length === 0 ? 'happy' : 'idle'}
+        variant={state.answered}
+        size={150}
+        message={
+          state.missed.length === 0
+            ? `Perfect lesson! You finished ${getLecture(state.lectureId).course} without a single miss.`
+            : `Lesson complete! You finished ${getLecture(state.lectureId).course}.`
+        }
+      />
 
       <div className="summary-stats">
         <div className="summary-stat">
-          <span className="value">{state.score.toLocaleString()}</span>
+          <span className="value">{state.points}</span>
           <span className="label">points</span>
-        </div>
-        <div className="summary-stat">
-          <span className="value">{state.xp}</span>
-          <span className="label">XP</span>
         </div>
         <div className="summary-stat">
           <span className="value">{accuracy}%</span>
@@ -403,27 +568,22 @@ function Summary({ state, onRestart }: { state: GameState; onRestart: () => void
         </div>
       </div>
 
-      {reviewCards.length > 0 && (
-        <div className="review-deck">
-          <h2>Cards to review</h2>
-          {reviewCards.map((c) => (
-            <details key={c.id} className="review-card">
-              <summary>
-                <span className="badge">{c.topic}</span> {c.prompt}
-              </summary>
-              {c.options && c.answer !== undefined && (
-                <p className="feedback-answer">
-                  Answer: <strong>{c.options[c.answer]}</strong>
-                </p>
-              )}
-              <p className="explanation">{c.explanation}</p>
-            </details>
-          ))}
+      {missed.length > 0 && (
+        <div className="missed">
+          <h2>Missed this lesson</h2>
+          <ul>
+            {missed.map((c) => (
+              <li key={c.id}>{c.prompt}</li>
+            ))}
+          </ul>
+          <a className="btn btn-secondary" href="#cards">
+            Practice them in My Cards
+          </a>
         </div>
       )}
 
-      <button type="button" className="btn btn-primary btn-large" onClick={onRestart}>
-        {won ? 'Play again' : 'Try again'}
+      <button type="button" className="btn btn-primary btn-large" onClick={onNewLesson}>
+        New lesson
       </button>
     </div>
   )

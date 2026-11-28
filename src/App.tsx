@@ -1,21 +1,31 @@
 import { useEffect, useState } from 'react'
 import Home from './Home.tsx'
 import LectureGame from './game/LectureGame.tsx'
+import ReviewDeck from './game/ReviewDeck.tsx'
+import MascotShop from './game/MascotShop.tsx'
+import { useProgress } from './game/progress.ts'
+import { balanceOf, useRewards } from './game/rewards.ts'
 import './App.css'
 
 const TABS = [
   { id: 'home', label: 'Home' },
-  { id: 'quest', label: 'DB Quest' },
+  { id: 'quiz', label: 'Quiz' },
+  { id: 'cards', label: 'My Cards' },
+  { id: 'mascots', label: 'Mascots' },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
 
 function readTab(): TabId {
-  return window.location.hash === '#quest' ? 'quest' : 'home'
+  const hash = window.location.hash.slice(1)
+  return TABS.find((t) => t.id === hash)?.id ?? 'home'
 }
 
 function App() {
   const [tab, setTab] = useState<TabId>(readTab)
+  const progress = useProgress()
+  const wrongCount = Object.values(progress).filter((p) => p.status === 'wrong').length
+  const balance = balanceOf(useRewards())
 
   useEffect(() => {
     const onHashChange = () => setTab(readTab())
@@ -34,10 +44,23 @@ function App() {
             aria-current={t.id === tab ? 'page' : undefined}
           >
             {t.label}
+            {t.id === 'cards' && wrongCount > 0 && (
+              <span className="tab-badge" aria-label={`${wrongCount} cards to practice`}>
+                {wrongCount}
+              </span>
+            )}
+            {t.id === 'mascots' && (
+              <span className="tab-coins" aria-label={`${balance} points`}>
+                🪙 {balance}
+              </span>
+            )}
           </a>
         ))}
       </nav>
-      {tab === 'home' ? <Home /> : <LectureGame />}
+      {tab === 'home' && <Home />}
+      {tab === 'quiz' && <LectureGame />}
+      {tab === 'cards' && <ReviewDeck />}
+      {tab === 'mascots' && <MascotShop />}
     </>
   )
 }

@@ -1,0 +1,318 @@
+import { useEffect, useState } from 'react'
+import { LECTURES, bloomIndex, cardsById, getLecture, type Card } from './questions.ts'
+import { recordResult, resetProgress, statusOf, useProgress, type CardStatus } from './progress.ts'
+import { setCurrentLecture, useCurrentLecture } from './currentLecture.ts'
+import Mascot from './Mascot.tsx'
+import { mascotLine, type Mood } from './mascotLines.ts'
+import { CardAnswer, CardMeta, FlipCard } from './ui.tsx'
+import './LectureGame.css'
+import './ReviewDeck.css'
+
+type Filter = 'all' | CardStatus
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'wrong', label: 'Wrong' },
+  { id: 'correct', label: 'Correct' },
+  { id: 'new', label: 'Not seen yet' },
+]
+
+const STATUS_LABEL: Record<CardStatus, string> = {
+  correct: 'Correct',
+  wrong: 'Wrong',
+  new: 'New',
+}
+
+function byBloom(a: Card, b: Card) {
+  return bloomIndex(a.bloom) - bloomIndex(b.bloom)
+}
+
+export default function ReviewDeck() {
+  const progress = useProgress()
+  const lecture = getLecture(useCurrentLecture())
+  const cards = lecture.cards
+  const [filter, setFilter] = useState<Filter>('all')
+  const [practiceIds, setPracticeIds] = useState<string[] | null>(null)
+
+  if (practiceIds) {
+    return <Practice ids={practiceIds} onExit={() => setPracticeIds(null)} />
+  }
+
+  const withStatus = cards.map((card) => ({ card, status: statusOf(progress, card.id) }))
+  const count = (s: CardStatus) => withStatus.filter((c) => c.status === s).length
+  const wrong = withStatus.filter((c) => c.status === 'wrong').map((c) => c.card)
+  const shown = withStatus.filter((c) => filter === 'all' || c.status === filter)
+  const seen = cards.length - count('new')
+
+  let mood: Mood = 'idle'
+  let message = `Play a ${lecture.course} lesson in the Quiz tab, and your results will show up here.`
+  if (wrong.length > 0) {
+    message = `${wrong.length} ${wrong.length === 1 ? 'card needs' : 'cards need'} some practice. Let’s fix that!`
+  } else if (seen > 0) {
+    mood = 'happy'
+    message = 'No wrong cards. You’re all caught up!'
+  }
+
+  const resetLecture = () => {
+    const ok = window.confirm(`Reset your card results for ${lecture.course}? This cannot be undone.`)
+    if (ok) resetProgress(cards.map((c) => c.id))
+  }
+
+  return (
+    <section className="game deck">
+      <div className="lecture-tabs" role="group" aria-label="Lecture">
+        {LECTURES.map((l) => {
+          const wrongInLecture = l.cards.filter((c) => statusOf(progress, c.id) === 'wrong').length
+          return (
+            <button
+              key={l.id}
+              type="button"
+              className={l.id === lecture.id ? 'chip active' : 'chip'}
+              aria-pressed={l.id === lecture.id}
+              onClick={() => {
+                setCurrentLecture(l.id)
+                setFilter('all')
+              }}
+            >
+              {l.course}
+              {wrongInLecture > 0 && (
+                <span className="chip-count chip-wrong" aria-label={`${wrongInLecture} wrong`}>
+                  {wrongInLecture}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="deck-head">
+        <div>
+          <p className="eyebrow">{lecture.course}</p>
+          <h1 className="intro-title">My Cards</h1>
+        </div>
+        <Mascot mood={mood} message={message} size={88} />
+      </div>
+
+      <div className="deck-counts">
+        <div className="deck-count good">
+          <span className="value">{count('correct')}</span>
+          <span className="label">correct</span>
+        </div>
+        <div className="deck-count bad">
+          <span className="value">{count('wrong')}</span>
+          <span className="label">wrong</span>
+        </div>
+        <div className="deck-count">
+          <span className="value">{count('new')}</span>
+          <span className="label">not seen yet</span>
+        </div>
+      </div>
+
+      <div className="deck-actions">
+        <button
+          type="button"
+          className="btn btn-danger btn-large"
+          disabled={wrong.length === 0}
+          onClick={() => setPracticeIds([...wrong].sort(byBloom).map((c) => c.id))}
+        >
+          Practice wrong cards ({wrong.length})
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => setPracticeIds([...cards].sort(byBloom).map((c) => c.id))}
+        >
+          Study all {cards.length} cards
+        </button>
+      </div>
+
+      <div className="filters" role="group" aria-label="Filter cards">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className={filter === f.id ? 'chip active' : 'chip'}
+            aria-pressed={filter === f.id}
+            onClick={() => setFilter(f.id)}
+          >
+            {f.label}
+            <span className="chip-count">{f.id === 'all' ? cards.length : count(f.id)}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="card-list">
+        {shown.length === 0 && <p className="empty">No cards here yet.</p>}
+        {shown.map(({ card, status }) => {
+          const stats = progress[card.id]
+          return (
+            <details key={card.id} className={`deck-card status-${status}`}>
+              <summary>
+                <span className={`status-pill ${status}`}>{STATUS_LABEL[status]}</span>
+                <span className="deck-card-prompt">{card.prompt}</span>
+              </summary>
+              <div className="deck-card-body">
+                <CardMeta card={card} />
+                <div className="deck-card-answer">
+                  <CardAnswer card={card} />
+                </div>
+                {stats && (
+                  <p className="deck-card-stats">
+                    ✓ {stats.correct} right · ✗ {stats.wrong} wrong
+                  </p>
+                )}
+              </div>
+            </details>
+          )
+        })}
+      </div>
+
+      {seen > 0 && (
+        <button type="button" className="link reset" onClick={resetLecture}>
+          Reset results for this lecture
+        </button>
+      )}
+    </section>
+  )
+}
+
+// ---------- Anki-style practice ----------
+
+type Rating = 'again' | 'hard' | 'good' | 'easy'
+
+const RATINGS: { rating: Rating; label: string; hint: string }[] = [
+  { rating: 'again', label: 'Again', hint: 'see it again soon' },
+  { rating: 'hard', label: 'Hard', hint: 'end of the deck' },
+  { rating: 'good', label: 'Good', hint: 'learned' },
+  { rating: 'easy', label: 'Easy', hint: 'learned' },
+]
+
+/** How many cards later an "Again" card comes back. */
+const AGAIN_GAP = 2
+
+function Practice({ ids, onExit }: { ids: string[]; onExit: () => void }) {
+  const [queue, setQueue] = useState(ids)
+  const [flipped, setFlipped] = useState(false)
+  const [reaction, setReaction] = useState<{ mood: Mood; message: string } | null>(null)
+  const [ratings, setRatings] = useState(0)
+
+  const total = ids.length
+  const learned = total - new Set(queue).size
+  const card = queue.length > 0 ? cardsById.get(queue[0])! : null
+
+  const rate = (rating: Rating) => {
+    if (!card || !flipped) return
+    const [current, ...rest] = queue
+    const seed = ratings + 1
+    if (rating === 'again') {
+      recordResult(current, false)
+      rest.splice(Math.min(AGAIN_GAP, rest.length), 0, current)
+      setReaction({ mood: 'sad', message: mascotLine('sad', seed) })
+    } else if (rating === 'hard') {
+      rest.push(current)
+      setReaction({ mood: 'idle', message: 'Almost! It comes back at the end of the deck.' })
+    } else {
+      recordResult(current, true)
+      setReaction({ mood: 'happy', message: mascotLine('happy', seed) })
+    }
+    setRatings(seed)
+    setQueue(rest)
+    setFlipped(false)
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const digit = Number(e.key) - 1
+      if (e.key === 'Escape') onExit()
+      else if (!card) return
+      else if (!flipped && (e.key === ' ' || e.key === 'Enter')) setFlipped(true)
+      else if (flipped && RATINGS[digit]) rate(RATINGS[digit].rating)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  return (
+    <section className="game deck">
+      <div className="status-top">
+        <button type="button" className="btn btn-ghost btn-small" onClick={onExit}>
+          ← My Cards
+        </button>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label="Cards learned"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={learned}
+        >
+          <div className="progress-fill" style={{ width: `${(learned / total) * 100}%` }} />
+        </div>
+        <span className="practice-left">{queue.length} left</span>
+      </div>
+
+      {card ? (
+        <div className="round" key={`${card.id}-${ratings}`}>
+          <CardMeta card={card} />
+          <FlipCard
+            flipped={flipped}
+            onFlip={() => setFlipped(true)}
+            front={
+              <>
+                <span className="face-text">{card.prompt}</span>
+                {card.code && <pre className="code face-code">{card.code}</pre>}
+                {card.options && card.kind === 'choice' && (
+                  <ol className="face-options">
+                    {card.options.map((o) => (
+                      <li key={o}>{o}</li>
+                    ))}
+                  </ol>
+                )}
+              </>
+            }
+            back={<CardAnswer card={card} />}
+          />
+
+          <Mascot
+            mood={reaction?.mood ?? 'idle'}
+            message={reaction?.message ?? 'Answer in your head first, then flip the card.'}
+            size={96}
+            variant={ratings}
+          />
+
+          {flipped ? (
+            <div className="ratings">
+              {RATINGS.map((r, i) => (
+                <button
+                  key={r.rating}
+                  type="button"
+                  className={`btn rating rating-${r.rating}`}
+                  onClick={() => rate(r.rating)}
+                >
+                  <span className="rating-label">
+                    <kbd>{i + 1}</kbd> {r.label}
+                  </span>
+                  <span className="rating-hint">{r.hint}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={() => setFlipped(true)}>
+              Show answer
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="summary">
+          <Mascot mood="happy" size={150} message={`Deck done! You learned all ${total} ${total === 1 ? 'card' : 'cards'}.`} />
+          <button type="button" className="btn btn-primary btn-large" onClick={onExit}>
+            Back to My Cards
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

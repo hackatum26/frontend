@@ -1,11 +1,14 @@
-import { CARDS, type Card } from './questions.ts'
+import { cardsById, lecturesById, type Card } from './questions.ts'
+import { loadJson, removeKey, saveJson } from './storage.ts'
 
-export const MAX_HEARTS = 3
-/** How many cards later a missed card comes back (Anki "again"). */
+export const SESSION_SIZE = 10
+/** Base points per correct answer; multiplied by the current streak. */
+export const POINTS_PER_CORRECT = 10
+/** How many cards later a missed card comes back. */
 const REQUEUE_GAP = 3
+const SESSION_KEY = 'dbquest.session.v2'
 
-export type Phase = 'intro' | 'question' | 'feedback' | 'gameover' | 'finished'
-export type Rating = 'again' | 'hard' | 'good' | 'easy'
+export type Phase = 'intro' | 'question' | 'feedback' | 'paused' | 'finished'
 
 interface QueueItem {
   cardId: string
@@ -14,38 +17,51 @@ interface QueueItem {
 
 export interface Result {
   correct: boolean
+  /** The option picked, or null for a timeout or a flashcard. */
   choice: number | null
+  /** Points earned for this answer: base points + streak bonus. */
   points: number
-  xp: number
+  /** The streak bonus part of `points`. */
+  bonus: number
+  /** Streak including this answer (0 after a wrong answer). */
+  streak: number
+}
+
+/** Bonus on top of the base points: 10 for every correct answer in a row before this one. */
+export function streakBonus(streakBefore: number): number {
+  return POINTS_PER_CORRECT * streakBefore
 }
 
 export interface GameState {
+  version: 2
+  lectureId: string
   phase: Phase
+  /** Where to go back to when resuming a paused session. */
+  pausedFrom: 'question' | 'feedback'
+  cardIds: string[]
   queue: QueueItem[]
   pos: number
   startedAt: number
   flipped: boolean
-  hearts: number
-  score: number
-  xp: number
+  points: number
   streak: number
   bestStreak: number
   answered: number
   correct: number
   mastered: string[]
-  struggled: string[]
+  missed: string[]
   result: Result | null
 }
 
 export type Action =
-  | { type: 'start'; at: number }
+  | { type: 'start'; lectureId: string; cardIds: string[]; at: number }
   | { type: 'answer'; choice: number | null; at: number }
   | { type: 'flip' }
-  | { type: 'rate'; rating: Rating; at: number }
+  | { type: 'grade'; knew: boolean }
   | { type: 'next'; at: number }
-  | { type: 'restart' }
-
-const cardsById = new Map(CARDS.map((c) => [c.id, c]))
+  | { type: 'pause' }
+  | { type: 'resume'; at: number }
+  | { type: 'quit' }
 
 export function timeLimit(card: Card): number {
   return card.kind === 'truefalse' ? 12_000 : 20_000
@@ -61,35 +77,24 @@ export function isReview(state: GameState): boolean {
 
 export function initialState(): GameState {
   return {
+    version: 2,
+    lectureId: '',
     phase: 'intro',
-    queue: CARDS.map((c) => ({ cardId: c.id, review: false })),
+    pausedFrom: 'question',
+    cardIds: [],
+    queue: [],
     pos: 0,
     startedAt: 0,
     flipped: false,
-    hearts: MAX_HEARTS,
-    score: 0,
-    xp: 0,
+    points: 0,
     streak: 0,
     bestStreak: 0,
     answered: 0,
     correct: 0,
     mastered: [],
-    struggled: [],
+    missed: [],
     result: null,
   }
-}
-
-/** Kahoot-style: up to 1000 points, half of it for speed, plus a streak bonus. */
-function speedPoints(elapsed: number, limit: number, streak: number, review: boolean) {
-  const base = 1000 * (1 - Math.min(elapsed / limit, 1) / 2)
-  const streakBonus = Math.min(Math.max(streak - 1, 0), 5) * 100
-  return Math.round((base + streakBonus) * (review ? 0.5 : 1))
-}
-
-const FLASHCARD_REWARD: Record<Exclude<Rating, 'again'>, { xp: number; points: number }> = {
-  hard: { xp: 5, points: 300 },
-  good: { xp: 10, points: 600 },
-  easy: { xp: 15, points: 800 },
 }
 
 function addUnique(list: string[], id: string) {
@@ -98,110 +103,114 @@ function addUnique(list: string[], id: string) {
 
 function requeue(state: GameState, cardId: string): QueueItem[] {
   const queue = [...state.queue]
-  const at = Math.min(state.pos + 1 + REQUEUE_GAP, queue.length)
-  queue.splice(at, 0, { cardId, review: true })
+  queue.splice(Math.min(state.pos + 1 + REQUEUE_GAP, queue.length), 0, { cardId, review: true })
   return queue
 }
 
-function advance(state: GameState, at: number): GameState {
-  if (state.hearts <= 0) return { ...state, phase: 'gameover' }
-  const pos = state.pos + 1
-  if (pos >= state.queue.length) return { ...state, pos, phase: 'finished' }
-  return { ...state, pos, phase: 'question', startedAt: at, flipped: false, result: null }
-}
-
-function scoreCorrect(state: GameState, points: number, xp: number): GameState {
-  const streak = state.streak + 1
+/**
+ * Score an answer. Right: 10 points + a streak bonus of 10 per correct answer in a row before it.
+ * Wrong: the streak resets and the card comes back later.
+ */
+function resolve(state: GameState, card: Card, correct: boolean, choice: number | null): GameState {
+  const base: GameState = { ...state, phase: 'feedback', answered: state.answered + 1 }
+  if (correct) {
+    const streak = state.streak + 1
+    const bonus = streakBonus(state.streak)
+    const points = POINTS_PER_CORRECT + bonus
+    return {
+      ...base,
+      streak,
+      bestStreak: Math.max(state.bestStreak, streak),
+      points: state.points + points,
+      correct: state.correct + 1,
+      mastered: addUnique(state.mastered, card.id),
+      result: { correct, choice, points, bonus, streak },
+    }
+  }
   return {
-    ...state,
-    streak,
-    bestStreak: Math.max(state.bestStreak, streak),
-    score: state.score + points,
-    xp: state.xp + xp,
-    answered: state.answered + 1,
-    correct: state.correct + 1,
+    ...base,
+    streak: 0,
+    queue: requeue(state, card.id),
+    missed: addUnique(state.missed, card.id),
+    result: { correct, choice, points: 0, bonus: 0, streak: 0 },
   }
 }
 
 export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'start':
-      return { ...initialState(), phase: 'question', startedAt: action.at }
-
-    case 'restart':
-      return initialState()
+      if (action.cardIds.length === 0) return state
+      return {
+        ...initialState(),
+        phase: 'question',
+        lectureId: action.lectureId,
+        startedAt: action.at,
+        cardIds: action.cardIds,
+        queue: action.cardIds.map((cardId) => ({ cardId, review: false })),
+      }
 
     case 'answer': {
       if (state.phase !== 'question') return state
       const card = currentCard(state)
       if (card.kind === 'flashcard') return state
-      const review = isReview(state)
-
-      if (action.choice === card.answer) {
-        const xp = review ? 5 : 10
-        const points = speedPoints(action.at - state.startedAt, timeLimit(card), state.streak + 1, review)
-        return {
-          ...scoreCorrect(state, points, xp),
-          phase: 'feedback',
-          result: { correct: true, choice: action.choice, points, xp },
-        }
-      }
-      return {
-        ...state,
-        phase: 'feedback',
-        hearts: state.hearts - 1,
-        streak: 0,
-        answered: state.answered + 1,
-        queue: requeue(state, card.id),
-        struggled: addUnique(state.struggled, card.id),
-        result: { correct: false, choice: action.choice, points: 0, xp: 0 },
-      }
+      return resolve(state, card, action.choice === card.answer, action.choice)
     }
 
     case 'flip':
-      if (state.phase !== 'question' || currentCard(state).kind !== 'flashcard') return state
+      if (state.phase !== 'question' || state.flipped) return state
+      if (currentCard(state).kind !== 'flashcard') return state
       return { ...state, flipped: true }
 
-    case 'rate': {
-      const card = currentCard(state)
-
-      if (card.kind === 'flashcard') {
-        if (state.phase !== 'question' || !state.flipped) return state
-        if (action.rating === 'again') {
-          return advance(
-            {
-              ...state,
-              streak: 0,
-              answered: state.answered + 1,
-              queue: requeue(state, card.id),
-              struggled: addUnique(state.struggled, card.id),
-            },
-            action.at,
-          )
-        }
-        const reward = FLASHCARD_REWARD[action.rating]
-        const factor = isReview(state) ? 0.5 : 1
-        const next = scoreCorrect(state, Math.round(reward.points * factor), reward.xp)
-        return advance({ ...next, mastered: addUnique(next.mastered, card.id) }, action.at)
-      }
-
-      // A choice card answered correctly: the player rates how sure they were.
-      if (state.phase !== 'feedback' || !state.result?.correct) return state
-      if (action.rating === 'again') {
-        return advance(
-          { ...state, queue: requeue(state, card.id), struggled: addUnique(state.struggled, card.id) },
-          action.at,
-        )
-      }
-      const bonusXp = action.rating === 'easy' ? 5 : 0
-      return advance(
-        { ...state, xp: state.xp + bonusXp, mastered: addUnique(state.mastered, card.id) },
-        action.at,
-      )
+    case 'grade': {
+      if (state.phase !== 'question' || !state.flipped) return state
+      return resolve(state, currentCard(state), action.knew, null)
     }
 
-    case 'next':
-      if (state.phase !== 'feedback' || state.result?.correct) return state
-      return advance(state, action.at)
+    case 'next': {
+      if (state.phase !== 'feedback') return state
+      const pos = state.pos + 1
+      if (pos >= state.queue.length) return { ...state, pos, phase: 'finished' }
+      return { ...state, pos, phase: 'question', startedAt: action.at, flipped: false, result: null }
+    }
+
+    case 'pause':
+      if (state.phase !== 'question' && state.phase !== 'feedback') return state
+      return { ...state, phase: 'paused', pausedFrom: state.phase }
+
+    case 'resume':
+      if (state.phase !== 'paused') return state
+      // A paused question restarts with a fresh timer.
+      return state.pausedFrom === 'question'
+        ? { ...state, phase: 'question', startedAt: action.at, flipped: false }
+        : { ...state, phase: 'feedback' }
+
+    case 'quit':
+      return initialState()
   }
+}
+
+// ---------- Saving and restoring a session ----------
+
+function isActive(state: GameState) {
+  return state.phase === 'question' || state.phase === 'feedback' || state.phase === 'paused'
+}
+
+export function saveSession(state: GameState): void {
+  if (isActive(state)) saveJson(SESSION_KEY, state)
+  else removeKey(SESSION_KEY)
+}
+
+/** Restores an unfinished session as paused, so the timer doesn't run out while you were away. */
+export function loadSession(): GameState {
+  const saved = loadJson<GameState>(SESSION_KEY)
+  const valid =
+    saved?.version === 2 &&
+    lecturesById.has(saved.lectureId) &&
+    isActive(saved) &&
+    Array.isArray(saved.queue) &&
+    saved.pos < saved.queue.length &&
+    saved.queue.every((q) => cardsById.has(q.cardId))
+  if (!saved || !valid) return initialState()
+  if (saved.phase === 'paused') return saved
+  return { ...saved, phase: 'paused', pausedFrom: saved.phase === 'feedback' ? 'feedback' : 'question' }
 }
