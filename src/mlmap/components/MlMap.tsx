@@ -66,14 +66,14 @@ export function MlMap() {
     <>
       <Topbar searchRef={searchRef} onSettings={() => settingsRef.current?.showModal()} />
       <main className="layout">
-        {/* The map's filters don't apply to Quiz. */}
-        {!onQuiz && <Explorer />}
+        {/* The map's filters only apply to the map, not Quiz or the other tabs. */}
+        {view === "map" && !onQuiz && <Explorer />}
         <section className="canvas-wrap" id="canvas-wrap">
           <Lectures />
           <Upload />
           <MapView />
           <Legend />
-          {!onQuiz && <ExplorerToggle />}
+          {view === "map" && !onQuiz && <ExplorerToggle />}
           <BoxPage />
           {onQuiz && <QuizApp />}
         </section>

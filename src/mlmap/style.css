@@ -496,9 +496,9 @@ details.extra:not([open]) > summary::after { content: " ▸"; }
 .toc-secs button.empty { font-style: italic; opacity: .75; }
 
 .reader { flex: 1; min-width: 0; overflow-y: auto; padding: 26px clamp(18px, 4vw, 56px) 60px; background: var(--surface); outline: none; }
-.reader > * { max-width: 880px; margin-left: auto; margin-right: auto; }
+.reader > * { max-width: 880px; margin-left: 0; margin-right: auto; }
 .reader .lec-sec { display: flex; justify-content: space-between; align-items: baseline; }
-.reader h2 { font-size: 26px; margin: 0 auto 6px; line-height: 1.25; }
+.reader h2 { font-size: 26px; margin: 0 0 6px; line-height: 1.25; }
 .reader .type a { color: var(--mm-accent); }
 .reader .rich { font-size: 15.5px; line-height: 1.6; }
 .reader .lec-sec { font-size: 17px; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--mm-border); }
