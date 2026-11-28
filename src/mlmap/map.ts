@@ -1,9 +1,14 @@
 // The map view: force-directed layout of the model tree, SVG rendering, pan & zoom.
-// Depth decides a row: every box is pulled onto the horizontal band of its own depth, and bounces
-// within it — pushed off overlapping siblings, pulled toward its parent's x — so the result still
-// reads top-to-bottom as a tree. The level of detail decides which boxes take part — hiding a level
-// contracts the whole cloud instead of leaving holes where its boxes used to sit.
-import { COURSE_NAMES, RELATED, byId, courseColor, coverage, facetValue, familyColor, familyOf, roots, treeNodes } from "./data";
+// The layout has two halves, split at STACK_FROM:
+//   - Above it, each depth is a ROW. A box's y is pinned to its depth's band and never simulated, so
+//     the rows stay crisp; all motion is horizontal, boxes shoving each other sideways while springs
+//     pull them under their parent.
+//   - At and below it, a subtree is an indented LIST, and a parent's lists are packed into columns
+//     hanging under it. The deep levels hold far too many boxes for a row, and this keeps each leaf
+//     cluster together instead of smeared across the canvas.
+// The level of detail decides which boxes take part, and hiding a level contracts the tree rather
+// than leaving holes where its boxes used to sit.
+import { COURSE_NAMES, RELATED, byId, coverage, facetValue, familyColor, familyOf, roots, treeNodes } from "./data";
 import { select } from "./store";
 import type { Box, FilterState } from "@/api/types";
 import { closest, svgEl } from "./util";
@@ -11,7 +16,6 @@ import { closest, svgEl } from "./util";
 // ───────── box geometry ─────────
 const NODE_W = 164;          // box width at depth 3 and deeper (labels wrap); shallower levels scale up
 const PAD_X = 12;            // text padding inside a box
-const DOT_STEP = 7;          // spacing of the coverage dots on the right
 const LINE_H = 16;           // label line height
 const PAD_Y = 9;             // vertical padding inside a box
 const FONT = '550 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
@@ -21,9 +25,21 @@ const DEPTH_SCALE = [2.2, 1.8, 1.4, 1.15];
 const scaleOf = (depth: number): number => DEPTH_SCALE[Math.min(depth, DEPTH_SCALE.length - 1)]!;
 
 // ───────── forces ─────────
-const GAP = 16;              // free space kept between two boxes
-const ROW_GAP = 64;          // free space kept between two rows
-const ROW_K = 0.5;           // spring pulling a box onto its row's y — strong, so rows stay crisp
+const GAP = 16;              // base free space kept between two boxes in a row …
+const GAP_PER_DEPTH = 16;    // … plus this much per level, so the crowded deep rows get room to breathe
+const gapOf = (depth: number): number => GAP + depth * GAP_PER_DEPTH;
+const ROW_GAP = 64;          // free space kept between two rows (y is pinned, never simulated)
+// Depths 0..STACK_FROM-1 are drawn as rows. From STACK_FROM down, a subtree becomes an indented
+// vertical list, and those lists are packed into columns under the depth STACK_FROM-1 box that owns
+// them: the deep levels hold far too many boxes to sit side by side, and stacking keeps each leaf
+// cluster together and compact instead of smearing it across one enormous row.
+const STACK_FROM = 3;
+const STACK_GAP = 10;        // vertical gap between stacked boxes
+const STACK_INDENT = 26;     // indentation per level in a stacked list
+const STACK_TRUNK = 10;      // x offset of the trunk line a column's items hang off
+const COL_MAX_H = 760;       // a column takes more lists until it would pass this height
+const COL_GAP = 46;          // horizontal gap between two columns of one parent
+const REPEL_MIN_D2 = 400;    // floor on the squared x-distance in the repulsion denominator (|dx| ≥ 20)
 const LINK_K = 0.25;         // spring pulling a child's x toward its parent's x
 const FAMILY_K = 0.05;       // weak extra pull toward the top-level family's x — a long-range anchor so a
                               // deep box can't drift under a different family while its chain of parent
@@ -44,14 +60,25 @@ const RESETTLE_TICKS = 40;   // run synchronously whenever a level reveals more 
 const K_MIN = 0.2, K_MAX = 3;
 
 // ───────── geometry (kept apart from the data model) ─────────
+/** A column of indented lists drawn under one parent. */
+interface Col { items: Geo[]; h: number; w: number; trunkX: number }
 interface Geo {
   node: Box;
   x: number; y: number;      // box centre — the force model works on centres, rendering offsets by w/2, h/2
-  vx: number; vy: number;
+  vx: number;               // horizontal velocity only — y is pinned to the row
   w: number; h: number;
   s: number;                 // scale for this depth
   depth: number;
   pg: Geo | null;            // parent
+  relX: number;              // target x offset from the parent, fanned out by sibling order — the spring
+                              // below holds this instead of the parent's x itself, so siblings keep
+                              // their left-right order instead of scrambling
+  spread: number;            // width this box's currently-visible subtree needs, recomputed whenever
+                              // the level of detail changes (a hidden child reserves nothing)
+  stackW: number; stackH: number;  // size of this box's indented list, when it heads or sits in one
+  cols: Col[];               // at depth STACK_FROM-1: its children's lists, packed into columns
+  effW: number;              // horizontal footprint used for packing and sibling spacing: the box
+                              // itself, its list, or its whole column block, whichever applies
   fg: Geo | null;            // top-level family (null for a root/family itself) — an anchor against drift
   bg: Geo | null;            // depth-2 branch ancestor (null at depth ≤ 2) — keeps sibling branches apart
   pinned: boolean;           // the primary root stays at the origin, so the cloud cannot drift
@@ -63,7 +90,15 @@ interface Geo {
 const geo = new Map<Box, Geo>();
 const G = (n: Box): Geo => geo.get(n)!;
 let all: Geo[] = [];
+/** Every visible box, rows and stacks alike — used for bounds and the overlap self-check. */
 let visible: Geo[] = [];
+/** The visible boxes the row simulation moves: depth < STACK_FROM. Deeper boxes are placed by
+ *  `placeStacks` relative to their head instead, so they are not simulated. */
+let simNodes: Geo[] = [];
+/** Visible boxes at depth STACK_FROM-1 that own a column block of indented lists. */
+let colParents: Geo[] = [];
+/** The simulated boxes grouped by depth — one entry per row, for the packing pass. */
+let rows: Geo[][] = [];
 let relPairs: [Geo, Geo][] = [];
 /** Row centre y per depth: rows are packed tight, by the tallest box at that depth plus ROW_GAP. */
 let rowY: number[] = [];
@@ -95,11 +130,12 @@ function measureAll(): void {
     const cov = coverage(n);
     const depth = depthOf(n);
     const s = scaleOf(depth);
-    const lines = wrap(n.label, NODE_W - PAD_X * 2 - (cov.length ? cov.length * DOT_STEP + 4 : 0));
+    const lines = wrap(n.label, NODE_W - PAD_X * 2);
     const g: Geo = {
-      node: n, x: 0, y: 0, vx: 0, vy: 0,
+      node: n, x: 0, y: 0, vx: 0,
       w: NODE_W * s, h: (lines.length * LINE_H + PAD_Y * 2) * s, s, depth,
-      pg: null, fg: null, bg: null, pinned: n === roots[0], vis: true, lines, cov, el: null,
+      pg: null, relX: 0, spread: 0, stackW: 0, stackH: 0, cols: [], effW: NODE_W * s,
+      fg: null, bg: null, pinned: n === roots[0], vis: true, lines, cov, el: null,
     };
     geo.set(n, g);
     return g;
@@ -113,7 +149,8 @@ function measureAll(): void {
     g.bg = g.depth <= 2 ? null : g.depth === 3 ? g.pg : (g.pg?.bg ?? null);
   }
 
-  // row y: packed tight by the tallest box at each depth, plus ROW_GAP
+
+  // row y: packed by the tallest box at each depth, plus ROW_GAP
   const rowH: number[] = [];
   for (const g of all) rowH[g.depth] = Math.max(rowH[g.depth] ?? 0, g.h);
   rowY = [0];
@@ -124,6 +161,97 @@ function measureAll(): void {
     .filter(([a, b]) => !!a && !!b);
 }
 
+/** Bottom-up sizing of every visible box, recomputed whenever the level of detail changes (a hidden
+ *  child reserves nothing, so a collapsed branch does not stretch the layout for boxes nobody sees).
+ *
+ *  Three regimes, by depth:
+ *   - below STACK_FROM-1: a normal tidy-tree fan, children side by side.
+ *   - at STACK_FROM-1: the parent of the lists. Its children's lists are packed into COLUMNS of at
+ *     most COL_MAX_H, side by side, which is what keeps a leaf cluster together instead of smeared
+ *     across one enormous row.
+ *   - at or below STACK_FROM: part of an indented list; its footprint is the list's own size. */
+function computeSpreads(): void {
+  for (let i = all.length - 1; i >= 0; i--) {
+    const g = all[i]!;
+    g.cols = [];
+    if (!g.vis) { g.spread = 0; g.stackW = 0; g.stackH = 0; g.effW = g.w; continue; }
+    const kids = g.node.children.map((c) => G(c)).filter((cg) => cg.vis);
+    // list size: children hang underneath, each indented one step
+    g.stackW = g.w; g.stackH = g.h;
+    for (const k of kids) {
+      g.stackH += STACK_GAP + k.stackH;
+      g.stackW = Math.max(g.stackW, STACK_INDENT + k.stackW);
+    }
+    if (g.depth >= STACK_FROM) {
+      g.effW = g.stackW;
+      g.spread = g.stackW;
+    } else if (g.depth === STACK_FROM - 1) {
+      // pack the children's lists into columns, greedily, keeping each column under COL_MAX_H
+      let col: Col | null = null;
+      for (const k of kids) {
+        if (col && col.h + STACK_GAP + k.stackH <= COL_MAX_H) col.h += STACK_GAP + k.stackH;
+        else g.cols.push(col = { items: [], h: k.stackH, w: 0, trunkX: 0 });
+        col.items.push(k);
+        col.w = Math.max(col.w, k.stackW);
+      }
+      const colsW = g.cols.reduce((s, c) => s + c.w, 0) + Math.max(0, g.cols.length - 1) * COL_GAP;
+      g.effW = Math.max(g.w, colsW);
+      g.spread = g.effW;
+    } else {
+      g.effW = g.w;
+      g.spread = kids.length
+        ? Math.max(g.w, kids.reduce((s, k) => s + k.spread, 0) + (kids.length - 1) * gapOf(g.depth + 1))
+        : g.w;
+    }
+  }
+}
+
+/** Each visible child's target x offset from its parent, fanned out in sibling order and sized by
+ *  `effW` — so a branch with a wide visible subtree pushes its siblings aside instead of overlapping
+ *  them once its own children are revealed. */
+function computeRelX(): void {
+  for (const g of all) {
+    if (!g.vis || g.depth >= STACK_FROM - 1) continue;   // deeper children are stacked, not fanned
+    const kids = g.node.children.map((c) => G(c)).filter((cg) => cg.vis);
+    if (!kids.length) continue;
+    const gap = gapOf(g.depth + 1);
+    // a column block is centred on its parent, so reserve each child's footprint around its centre
+    const total = kids.reduce((s, k) => s + k.effW, 0) + (kids.length - 1) * gap;
+    let cx = -total / 2;
+    for (const cg of kids) { cg.relX = cx + cg.effW / 2; cx += cg.effW + gap; }
+  }
+}
+
+/** Place one indented list: the head, then each visible descendant below the previous box and one
+ *  STACK_INDENT further right. Returns the y the list ends at. */
+function placeStack(g: Geo, left: number, top: number): number {
+  g.x = left + g.w / 2; g.y = top + g.h / 2; g.vx = 0;
+  let cy = top + g.h + STACK_GAP;
+  for (const c of g.node.children) {
+    const cg = G(c);
+    if (!cg.vis) continue;
+    cy = placeStack(cg, left + STACK_INDENT, cy) + STACK_GAP;
+  }
+  return cy - STACK_GAP;
+}
+
+/** Hang every column block under its parent: columns side by side, centred on the parent, each one a
+ *  vertical run of indented lists. Runs after the row packing each tick, since a block's position is
+ *  entirely determined by its parent's. */
+function placeStacks(): void {
+  for (const p of colParents) {
+    const colsW = p.cols.reduce((s, c) => s + c.w, 0) + Math.max(0, p.cols.length - 1) * COL_GAP;
+    let cx = p.x - colsW / 2;
+    const top = p.y + p.h / 2 + ROW_GAP;
+    for (const col of p.cols) {
+      col.trunkX = cx + STACK_TRUNK;
+      let cy = top;
+      for (const item of col.items) cy = placeStack(item, cx, cy) + STACK_GAP;
+      cx += col.w + COL_GAP;
+    }
+  }
+}
+
 /** Starting x positions: a left-to-right DFS; a leaf claims one slot, an internal node centres over its
  *  own children once they're placed (the classic simple tree layout — not leaf-weighted, so one giant
  *  child can't drag its parent far from the other). y is already fixed to its row by measureAll.
@@ -131,7 +259,7 @@ function measureAll(): void {
 function seed(): void {
   const unit = NODE_W + GAP;
   const place = (g: Geo, x0: number): number => {
-    g.vx = 0; g.vy = 0;
+    g.vx = 0;
     if (!g.node.children.length) { g.x = x0 + unit / 2; return x0 + unit; }
     let cx = x0;
     for (const c of g.node.children) cx = place(G(c), cx);
@@ -148,72 +276,78 @@ function seed(): void {
 // ───────── the simulation ─────────
 const sim = { alpha: 0 };
 
+// y is not simulated at all: every box sits exactly on its depth's row (set once in measureAll), and
+// all motion is horizontal within that row. Rows are spaced by ROW_GAP using each depth's *tallest*
+// box, so boxes from different rows can never collide — which is what lets the whole vertical axis
+// drop out of the simulation and keeps the rows perfectly crisp instead of staggering.
 function tick(): void {
-  const a = sim.alpha, vs = visible;
-  // every visible pair pushes apart; 94 boxes is ~4.4k pairs, so no quadtree needed
+  const a = sim.alpha, vs = simNodes;
+  // horizontal repulsion, only between boxes sharing a row (different rows cannot collide)
   for (let i = 0; i < vs.length; i++) {
     const g = vs[i]!;
     for (let j = i + 1; j < vs.length; j++) {
       const o = vs[j]!;
-      let dx = o.x - g.x, dy = o.y - g.y;
-      let d2 = dx * dx + dy * dy;
-      if (d2 < 1) { dx = (i + j) % 2 ? 1 : -1; dy = 0.7; d2 = dx * dx + dy * dy; }  // coincident: nudge, no randomness
+      if (g.depth !== o.depth) continue;
+      let dx = o.x - g.x;
+      if (Math.abs(dx) < 1) dx = (i + j) % 2 ? 1 : -1;   // coincident: nudge, no randomness
       const crossBranch = g.bg && o.bg && g.bg !== o.bg;
+      const d2 = Math.max(dx * dx, REPEL_MIN_D2);        // floor, so a close pair can't blow up
       const f = REPEL * g.s * o.s * a / d2 * (crossBranch ? BRANCH_REPEL_MULT : 1);
-      g.vx -= dx * f; g.vy -= dy * f;
-      o.vx += dx * f; o.vy += dy * f;
+      g.vx -= dx * f; o.vx += dx * f;
     }
   }
   for (const g of vs) {
     const pg = g.pg;
-    if (pg?.vis) { // horizontal spring to the parent's x, the heavier (bigger) end moving less
-      const dx = g.x - pg.x, m = g.s + pg.s, f = dx * LINK_K * a;
+    if (pg?.vis) { // spring to the parent's x plus this child's tree-order offset, the heavier end moving less
+      const dx = (g.x - pg.x) - g.relX, m = g.s + pg.s, f = dx * LINK_K * a;
       g.vx -= f * (pg.s / m); pg.vx += f * (g.s / m);
     }
     if (g.fg?.vis) g.vx -= (g.x - g.fg.x) * FAMILY_K * a; // long-range anchor to the family's column
     if (g.bg?.vis) g.vx -= (g.x - g.bg.x) * BRANCH_K * a; // tighter anchor to the branch's column
-    g.vy += (rowY[g.depth]! - g.y) * ROW_K * a; // snap onto its own row
   }
-  for (const [ga, gb] of relPairs) {
+  for (const [ga, gb] of relPairs) { // related topics drift horizontally toward each other
     if (!ga.vis || !gb.vis) continue;
-    const dx = gb.x - ga.x, dy = gb.y - ga.y, d = Math.hypot(dx, dy) || 1;
+    const dx = gb.x - ga.x, d = Math.abs(dx) || 1;
     if (d <= REL_REST) continue;
     const f = (d - REL_REST) / d * REL_K * a / 2;
-    ga.vx += dx * f; ga.vy += dy * f;
-    gb.vx -= dx * f; gb.vy -= dy * f;
+    ga.vx += dx * f; gb.vx -= dx * f;
   }
   for (const g of vs) {
-    if (g.pinned) { g.vx = 0; g.vy = 0; continue; }
-    g.vx *= VD; g.vy *= VD;
-    const v = Math.hypot(g.vx, g.vy);
-    if (v > V_MAX) { g.vx *= V_MAX / v; g.vy *= V_MAX / v; }
-    g.x += g.vx; g.y += g.vy;
+    if (g.pinned) { g.vx = 0; continue; }
+    g.vx *= VD;
+    if (Math.abs(g.vx) > V_MAX) g.vx = Math.sign(g.vx) * V_MAX;
+    g.x += g.vx;
   }
-  separate(); separate(); separate();   // a hard constraint, not a force: boxes must not overlap even once cold
+  packRows();   // a hard constraint, not a force: boxes must not overlap even once cold
+  placeStacks();
   measureBounds();
 }
 
-/** Push overlapping boxes apart along the axis they overlap least. */
-function separate(): void {
-  const vs = visible;
-  for (let i = 0; i < vs.length; i++) {
-    const g = vs[i]!;
-    for (let j = i + 1; j < vs.length; j++) {
-      const o = vs[j]!;
-      const extra = g.bg && o.bg && g.bg !== o.bg ? BRANCH_GAP : 0;
-      const ox = (g.w + o.w) / 2 + GAP + extra - Math.abs(o.x - g.x);
-      if (ox <= 0) continue;
-      const oy = (g.h + o.h) / 2 + GAP - Math.abs(o.y - g.y);
-      if (oy <= 0) continue;
-      const wg = g.pinned ? 0 : o.pinned ? 1 : 0.5, wo = 1 - wg;
-      if (ox < oy) {
-        const sx = Math.sign(o.x - g.x) || 1;
-        g.x -= sx * ox * wg; o.x += sx * ox * wo;
-      } else {
-        const sy = Math.sign(o.y - g.y) || 1;
-        g.y -= sy * oy * wg; o.y += sy * oy * wo;
-      }
+/** Resolve each row exactly: sort it by x, then sweep once left-to-right enforcing the minimum gap
+ *  between neighbours. A sweep only ever pushes right, so the row is recentred afterwards on the
+ *  centroid it had before — a constant shift, which cannot reintroduce an overlap.
+ *
+ *  This replaces a pairwise relaxation, which could not converge: the depth-4 row holds 38 boxes, and
+ *  with y pinned they have no vertical escape, so a few relaxation passes always left some overlapping.
+ *  One exact sweep is both cheaper and guaranteed. */
+function packRows(): void {
+  for (const row of rows) {
+    if (row.length < 2) continue;
+    row.sort((a, b) => a.x - b.x);
+    let before = 0;
+    for (const g of row) before += g.x;
+    for (let i = 1; i < row.length; i++) {
+      const p = row[i - 1]!, g = row[i]!;
+      const extra = p.bg && g.bg && p.bg !== g.bg ? BRANCH_GAP : 0;
+      // footprints are centred on the box (a column block is centred on its parent by placeStacks),
+      // so neighbours must clear half of each
+      const min = (p.effW + g.effW) / 2 + gapOf(g.depth) + extra;
+      if (g.x - p.x < min) g.x = p.x + min;
     }
+    let after = 0;
+    for (const g of row) after += g.x;
+    const shift = (before - after) / row.length;
+    if (shift) for (const g of row) if (!g.pinned) g.x += shift;
   }
 }
 
@@ -247,7 +381,7 @@ export function pauseMap(p: boolean): void {
 /** Dev self-check: settle a copy of the layout and assert it is finite and overlap-free. Restores
  *  both the positions and `bounds` afterward, so it never leaves the real view out of sync. */
 function settleCheck(): void {
-  const saved = all.map((g) => [g.x, g.y, g.vx, g.vy] as const);
+  const saved = all.map((g) => [g.x, g.vx] as const);
   const boundsSave = bounds;
   const a0 = sim.alpha;
   sim.alpha = 1;
@@ -261,7 +395,7 @@ function settleCheck(): void {
       if (ox > 1 && oy > 1) console.error("map: boxes overlap after settling:", g.node.id, o.node.id, { ox, oy });
     }
   }
-  all.forEach((g, i) => { [g.x, g.y, g.vx, g.vy] = saved[i]! as unknown as [number, number, number, number]; });
+  all.forEach((g, i) => { [g.x, g.vx] = saved[i]!; });
   bounds = boundsSave;
   sim.alpha = a0;
 }
@@ -272,6 +406,8 @@ let vp: SVGGElement;
 let edgeLayer: SVGGElement, relLayer: SVGGElement, nodeLayer: SVGGElement, labelLayer: SVGGElement;
 const nodeEls = new Map<string, SVGGElement>();
 const tagbars = new Map<string, SVGGElement>();
+/** Per node, the "+N children hidden at this zoom" badge. */
+const moreEls = new Map<string, SVGGElement>();
 let bounds = { x: 0, y: 0, w: 1, h: 1 };
 
 type Anchor = { x: number; y: number; nx: number; ny: number };
@@ -283,20 +419,54 @@ function anchor(g: Geo, to: { x: number; y: number }): Anchor {
     : { x: g.x, y: g.y + Math.sign(dy) * (g.h / 2 + 2), nx: 0, ny: Math.sign(dy) };
 }
 
-/** Parent → child edges: border to border, bowed a little so edges to nearby siblings stay apart. */
+/** Parent → child edges. Always bottom-centre of the parent to top-centre of the child, with purely
+ *  vertical control points, so an edge leaves straight down and arrives straight up however far the
+ *  child sits sideways — it bends across in the middle instead of exiting through a box's side.
+ *  (Rows are spaced so the child's top is always below the parent's bottom, and a column block hangs below that.) */
 function renderEdges(): void {
+  const R = 6;   // corner radius of an elbow
+  // down from the parent centre to a shared bus line, across to the column trunk tx, then down it
+  const bus = (px: number, busY: number, tx: number): string => {
+    const dir = Math.sign(tx - px);
+    return dir === 0 ? `V${busY.toFixed(1)} `
+      : `V${(busY - R).toFixed(1)} Q${px.toFixed(1)},${busY.toFixed(1)} ${(px + dir * R).toFixed(1)},${busY.toFixed(1)} ` +
+        `H${(tx - dir * R).toFixed(1)} Q${tx.toFixed(1)},${busY.toFixed(1)} ${tx.toFixed(1)},${(busY + R).toFixed(1)} `;
+  };
+  // continue down the trunk at tx, then elbow right into the box's left edge at y2
+  const elbow = (tx: number, x2: number, y2: number): string =>
+    `V${(y2 - R).toFixed(1)} Q${tx.toFixed(1)},${y2.toFixed(1)} ${(tx + R).toFixed(1)},${y2.toFixed(1)} H${x2.toFixed(1)}`;
+  const edge = (d: string): void => { svgEl("path", { d, class: "edge", "marker-end": "url(#arrow)" }, edgeLayer); };
+
   for (const g of all) {
     if (!g.vis) continue;
-    for (const c of g.node.children) {
+
+    if (g.cols.length) {   // parent of the column block: one bus per column, elbowing into each item
+      const px = g.x, py = g.y + g.h / 2, busY = py + ROW_GAP / 2;
+      for (const col of g.cols) {
+        for (const item of col.items) {
+          edge(`M${px.toFixed(1)},${py.toFixed(1)} ${bus(px, busY, col.trunkX)}${elbow(col.trunkX, item.x - item.w / 2 - 2, item.y)}`);
+        }
+      }
+      continue;
+    }
+
+    if (g.depth >= STACK_FROM) {   // inside a list: straight down this box's own trunk into each child
+      const tx = g.x - g.w / 2 + STACK_TRUNK, py = g.y + g.h / 2;
+      for (const c of g.node.children) {
+        const cg = G(c);
+        if (!cg.vis) continue;
+        edge(`M${tx.toFixed(1)},${py.toFixed(1)} ${elbow(tx, cg.x - cg.w / 2 - 2, cg.y)}`);
+      }
+      continue;
+    }
+
+    for (const c of g.node.children) {   // row to row: bottom centre to top centre, bending across
       const cg = G(c);
       if (!cg.vis) continue;
-      const p1 = anchor(g, cg), p2 = anchor(cg, g);
-      const dx = p2.x - p1.x, dy = p2.y - p1.y;
-      const mx = (p1.x + p2.x) / 2 - dy * 0.08, my = (p1.y + p2.y) / 2 + dx * 0.08;
-      svgEl("path", {
-        d: `M${p1.x.toFixed(1)},${p1.y.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`,
-        class: "edge", "marker-end": "url(#arrow)",
-      }, edgeLayer);
+      const x1 = g.x, y1 = g.y + g.h / 2 + 2;
+      const x2 = cg.x, y2 = cg.y - cg.h / 2 - 2;
+      const k = Math.max(18, (y2 - y1) * 0.5);
+      edge(`M${x1.toFixed(1)},${y1.toFixed(1)} C${x1.toFixed(1)},${(y1 + k).toFixed(1)} ${x2.toFixed(1)},${(y2 - k).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
     }
   }
 }
@@ -322,12 +492,24 @@ function renderRelated(): void {
       d: `M${p1.x.toFixed(1)},${p1.y.toFixed(1)} C${c1.x.toFixed(1)},${c1.y.toFixed(1)} ${c2.x.toFixed(1)},${c2.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`,
       class: cls("edge-related"), "marker-end": "url(#arrow-dotted)", ...ids,
     }, relLayer);
-    if (r.label) {
-      // point on the bezier at t = 0.5
-      const lx = (p1.x + 3 * c1.x + 3 * c2.x + p2.x) / 8, ly = (p1.y + 3 * c1.y + 3 * c2.y + p2.y) / 8;
-      const pos = sameColumn ? { x: lx + 6, y: ly + 4, "text-anchor": "start" } : { x: lx, y: ly - 4, "text-anchor": "middle" };
-      svgEl("text", { ...pos, class: cls("edge-label"), ...ids }, labelLayer).textContent = r.label;
-    }
+  }
+}
+
+/** The "+N" badge on a box whose children the current level of detail hides: N is how many boxes
+ *  pop out of it at the next zoom step. Redrawn on every level change, since N depends on the level. */
+function paintMore(): void {
+  for (const g of all) {
+    const bar = moreEls.get(g.node.id);
+    if (!bar) continue;
+    bar.textContent = "";
+    if (!g.vis) continue;
+    const n = g.node.children.filter((c) => !G(c).vis).length;
+    if (!n) continue;
+    const s = g.s, h = 15 * s, w = (n > 9 ? 25 : 20) * s;
+    const cx = g.w - w / 2 - 6 * s, cy = g.h;
+    svgEl("rect", { class: "more-pill", x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: h / 2, ry: h / 2 }, bar);
+    svgEl("text", { class: "more-text", x: cx, y: cy, "text-anchor": "middle", "dominant-baseline": "central" }, bar)
+      .textContent = `+${n}`;
   }
 }
 
@@ -343,13 +525,9 @@ function renderNodes(): void {
     const rx = (n.kind === "category" ? 17 : 8) * s;
     svgEl("rect", { class: "box", width: g.w, height: g.h, rx, ry: rx }, el);
     tagbars.set(n.id, svgEl("g", { class: "tagbar" }, el));
+    moreEls.set(n.id, svgEl("g", { class: "more" }, el));
     const text = svgEl("text", { class: "label", x: PAD_X * s, y: (PAD_Y + LINE_H - 4) * s }, el);
     g.lines.forEach((line, i) => { svgEl("tspan", { x: PAD_X * s, dy: i ? LINE_H * s : 0 }, text).textContent = line; });
-    // coverage dots, right-aligned, in course order
-    g.cov.forEach((c, i) => svgEl("circle", {
-      class: "cov-dot", style: `--g:${courseColor(c)}`,
-      cx: g.w - 9 * s - (g.cov.length - 1 - i) * DOT_STEP * s, cy: g.h / 2, r: 3 * s,
-    }, el));
     svgEl("title", {}, el).textContent = (n.type ? `${n.label}: ${n.type}` : n.label) +
       (g.cov.length ? `\nCourses: ${g.cov.map((c) => COURSE_NAMES[c]).join(", ")}` : "");
     g.el = el;
@@ -381,7 +559,7 @@ export function buildMap(svgRoot: SVGSVGElement, viewport: SVGGElement): void {
   measureAll();
   seed();
   vp.textContent = "";
-  nodeEls.clear(); tagbars.clear();
+  nodeEls.clear(); tagbars.clear(); moreEls.clear();
   [edgeLayer, relLayer, nodeLayer, labelLayer] = [0, 1, 2, 3].map(() => svgEl("g", {}, vp)) as [SVGGElement, SVGGElement, SVGGElement, SVGGElement];
   renderNodes();            // elements must exist before setLevel toggles .lod-hidden on them
   setLevel(level, true);
@@ -468,11 +646,22 @@ function setLevel(max: number, force = false): void {
   const grew = max === Infinity || max > level;
   level = max;
   visible = [];
+  simNodes = [];
+  rows = [];
   for (const g of all) {
     g.vis = g.depth <= max;
-    if (g.vis) visible.push(g);
+    if (g.vis) {
+      visible.push(g);
+      if (g.depth < STACK_FROM) { simNodes.push(g); (rows[g.depth] ??= []).push(g); }
+    }
     g.el?.classList.toggle("lod-hidden", !g.vis);
   }
+  rows = rows.filter(Boolean);
+  computeSpreads();
+  computeRelX();
+  colParents = all.filter((g) => g.vis && g.depth === STACK_FROM - 1 && g.cols.length);
+  paintMore();
+  placeStacks();
   measureBounds();
   if (grew) { sim.alpha = Math.max(sim.alpha, 1); runTicks(RESETTLE_TICKS); }
   heat(0.7);

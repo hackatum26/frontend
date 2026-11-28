@@ -1,12 +1,12 @@
 // A box, full size on top of the current view: its overview, or an exam question opened from it.
 import { useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from "react";
 import {
-  COURSES, COURSE_NAMES, FACETS, RELATED, ancestors, boxLectures, byId, courseColor, courseItems, courseShort, facetValue, familyColor, familyOf,
-  inheritedUses, isConcept, isQuestion, lecByKey, root, roots, tagBoxes, treeNodes, usedBy, usedViaFamily, box,
+  COURSES, COURSE_NAMES, RELATED, ancestors, boxLectures, byId, courseColor, courseItems, courseShort, familyColor, familyOf,
+  inheritedUses, isConcept, isQuestion, lecByKey, root, roots, usedBy, usedViaFamily, box,
 } from "../data";
 import { focusGlossaryEntry } from "../glossary";
 import { inline, prose } from "../markdown";
-import { goBack, openLecture, select, setFilter, setView, useStore } from "../store";
+import { goBack, openLecture, select, useStore } from "../store";
 import type { Box, CourseMaterial } from "@/api/types";
 import { isDefined } from "../util";
 import { BoxChips, Chips, Html, ItemList, Rich, Section, TopicBlock, onRichClick } from "./Html";
@@ -65,24 +65,6 @@ function CourseBlock({ k, data, openTopics }: { k: string; data: CourseMaterial;
   );
 }
 
-function Tags({ n }: { n: Box }) {
-  const rows = FACETS.map((f) => {
-    const vals = (n.tags[f.id] ?? []).flatMap((v) => {
-      const fv = facetValue.get(`${f.id}:${v}`);
-      if (!fv) return [];
-      const goto = tagBoxes.get(v) === f.id;
-      return [
-        <button key={v} className="tagpill" title={goto ? "Open concept" : "Filter by this tag"}
-          onClick={() => (goto ? select(v, { center: true }) : setFilter(f.id, v, true))}>
-          <i className="dot" style={{ background: fv.color }} />{fv.label}
-        </button>,
-      ];
-    });
-    return vals.length ? <div className="tagrow" key={f.id}><span className="tagrow-label">{f.label}</span><span>{vals}</span></div> : null;
-  }).filter(isDefined);
-  return rows.length ? <div className="tags">{rows}</div> : null;
-}
-
 const Xrefs = ({ boxes }: { boxes: Box[] }) => boxes.length ? (
   <p className="sub-note">
     {boxes.map((t, i) => <span key={t.id}>{i > 0 && ", "}<a className="xref" href={`#${t.id}`} onClick={(e) => { e.preventDefault(); select(t.id, { center: true }); }}>{t.label}</a></span>)}
@@ -102,8 +84,6 @@ function BoxOverview({ n }: { n: Box }) {
   const lecs = boxLectures.get(n.id) ?? [];
   const uses = n.uses.map((u) => byId.get(u)).filter(isDefined);
   const users = usedBy.get(n.id) ?? [];
-  const taggedFacet = tagBoxes.get(n.id);
-  const tagged = taggedFacet ? treeNodes.filter((t) => (t.tags[taggedFacet] ?? []).includes(n.id)) : [];
   const viaFamily = usedViaFamily.get(n.id) ?? [];
   const go = (id: string) => (e: MouseEvent) => { e.preventDefault(); select(id, { center: true }); };
 
@@ -119,7 +99,6 @@ function BoxOverview({ n }: { n: Box }) {
           {isConcept(n) ? "Concept" : familyOf(n)?.label ?? ""}
         </span>
       )}
-      <Tags n={n} />
       <Section label="In the lectures">
         {lecs.length > 0 && (
           <div className="chips">
@@ -145,12 +124,6 @@ function BoxOverview({ n }: { n: Box }) {
       </Section>
       {!keys.length && n.kind !== "category" && <p className="none">Not covered in the linked courses yet.</p>}
       <Section label="Used by">{users.length > 0 && <BoxChips boxes={users} />}</Section>
-      {taggedFacet && (
-        <Section label={`Models tagged “${n.label}”`}>
-          <Xrefs boxes={tagged} />
-          <p><button className="btn btn-small" onClick={() => { setView("map"); setFilter(taggedFacet, n.id, true); }}>Show them on the map</button></p>
-        </Section>
-      )}
       {isConcept(n) && <Section label="Also used via a family">{viaFamily.length > 0 && <Xrefs boxes={viaFamily} />}</Section>}
       <Section label={isConcept(n) ? "Concepts" : "Specializations"}>{n.children.length > 0 && <BoxChips boxes={n.children} />}</Section>
       <Section label="Related">{related.length > 0 && <Chips list={related} />}</Section>
@@ -164,7 +137,7 @@ function Hint() {
     <p className="hint">
       Click a box to open it full size; <kbd>Esc</kbd> or the back button returns to where you were. On the map, drag to pan, scroll or pinch to zoom.{" "}
       <kbd>/</kbd> search · <kbd>F</kbd> fit.<br />
-      The map shows the lineage of models. {FACETS.map((f) => f.label).join(", ")} are tags: filter and colour by them in the bar above the map.
+      The map shows the lineage of models. The lecture explorer on the left filters it down to the lectures you pick.
       The <b>Lectures</b> view follows the courses lecture by lecture, with the explanations, exercises and exam questions of each (<kbd>V</kbd> switches views).<br />
       Dots on a box show which course covers it:{" "}
       {COURSES.map((c, i) => <span key={c.id}>{i > 0 && ", "}<span style={{ color: courseColor(c.id) }}>●</span> {c.title}</span>)}.<br />

@@ -1,14 +1,15 @@
-// The feature root: top bar, filter bar, the two views, the box page and the settings dialog.
+// The feature root: top bar, lecture explorer, the views, the box page and the settings dialog.
 import { useEffect, useRef, type RefObject } from "react";
 import { root } from "../data";
 import { fit, zoomBy } from "../map";
 import { DEFAULTS } from "../settings";
 import { closeQuestion, getState, goBack, nextView, setState, setView, stepQuestion, toggleAnswer, useStore } from "../store";
 import { BoxPage } from "./BoxPage";
+import { Explorer, ExplorerToggle } from "./Explorer";
 import { Lectures } from "./Lectures";
 import { Upload } from "./Upload";
 import { MapView } from "./MapView";
-import { Filterbar, Legend, MatchCount, Topbar } from "./Toolbar";
+import { Legend, Topbar } from "./Toolbar";
 
 export function MlMap() {
   const searchRef = useRef<HTMLInputElement>(null);
@@ -45,14 +46,14 @@ export function MlMap() {
   return (
     <>
       <Topbar searchRef={searchRef} onSettings={() => settingsRef.current?.showModal()} />
-      <Filterbar />
       <main className="layout">
+        <Explorer />
         <section className="canvas-wrap" id="canvas-wrap">
           <Lectures />
           <Upload />
-          <MatchCount />
           <MapView />
           <Legend />
+          <ExplorerToggle />
           <BoxPage />
         </section>
       </main>

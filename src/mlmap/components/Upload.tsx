@@ -1,7 +1,8 @@
-// The upload view: a Professor picks a Lecture and drops its Sources in.
+// The upload view: a Professor picks a Course, names the lecture, and drops its Sources in.
 // Interface only — nothing is sent anywhere and nothing reaches the store.
-import { useMemo, useState, type DragEvent } from "react";
-import { COURSES, COURSE_NAMES, LECTURES } from "../data";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import type { Course } from "@/api/types";
+import { COURSES } from "../data";
 import { useStore } from "../store";
 
 const FIELDS = [
@@ -10,78 +11,74 @@ const FIELDS = [
   { id: "extra", label: "Additional material", hint: "Lecture notes, notebooks, anything else." },
 ] as const;
 
-/** A lecture part added in this session only (e.g. "2.3" alongside ML's 2.1, 2.2) — never persisted. */
-interface ExtraLecture { key: string; course: string; no: string; title: string }
-
-/** Next free part number under `base` (e.g. base "2" with 2.1, 2.2 taken → "2.3"). */
-function nextSubNo(course: string, base: string, extra: ExtraLecture[]): string {
-  const subs = [...LECTURES, ...extra]
-    .filter((l) => l.course === course && l.no.split(".")[0] === base)
-    .map((l) => Number(l.no.split(".")[1]))
-    .filter((n) => !Number.isNaN(n));
-  return `${base}.${(subs.length ? Math.max(...subs) : 0) + 1}`;
-}
-
-function LectureOptions({ all }: { all: (ExtraLecture | typeof LECTURES[number])[] }) {
-  return (
-    <>
-      {COURSES.filter((c) => all.some((l) => l.course === c.id)).map((c) => (
-        <optgroup key={c.id} label={COURSE_NAMES[c.id]}>
-          {all.filter((l) => l.course === c.id).map((l) => (
-            <option key={l.key} value={l.key}>{l.no ? `${l.no} — ${l.title}` : l.title}</option>
-          ))}
-        </optgroup>
-      ))}
-    </>
-  );
-}
+const slugify = (s: string): string => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export function Upload() {
   const view = useStore((s) => s.view);
-  const [lecture, setLecture] = useState("");
-  const [extra, setExtra] = useState<ExtraLecture[]>([]);
-  const [parent, setParent] = useState("");
+  const [extraCourses, setExtraCourses] = useState<Course[]>([]);
+  const [course, setCourse] = useState("");
   const [title, setTitle] = useState("");
-  const all = useMemo(() => [...LECTURES, ...extra], [extra]);
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const courses = [...COURSES, ...extraCourses];
 
-  const addPart = () => {
-    const p = all.find((l) => l.key === parent);
-    const base = p?.no.split(".")[0];
-    if (!p || !base || !title.trim()) return;
-    const no = nextSubNo(p.course, base, extra);
-    const key = `${p.course}/${no}`;
-    setExtra([...extra, { key, course: p.course, no, title: title.trim() }]);
-    setLecture(key);
-    setTitle("");
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  const addCourse = () => {
+    const name = nameRef.current?.value.trim();
+    if (!name) return;
+    const taken = new Set(courses.map((c) => c.id));
+    const base = slugify(name) || "course";
+    let id = base, n = 2;
+    while (taken.has(id)) id = `${base}-${n++}`;
+    setExtraCourses([...extraCourses, { id, title: name }]);
+    setCourse(id);
+    if (nameRef.current) nameRef.current.value = "";
+    setOpen(false);
   };
 
   return (
     <div className="upload" hidden={view !== "upload"}>
       <h2>Add lecture sources</h2>
       <label className="up-pick">
-        Lecture
-        <select value={lecture} onChange={(e) => setLecture(e.target.value)}>
-          <option value="">Choose a lecture…</option>
-          <LectureOptions all={all} />
-        </select>
-      </label>
-
-      <details className="up-sub">
-        <summary>+ Add part</summary>
-        <label className="up-pick">
-          Lecture
-          <select value={parent} onChange={(e) => setParent(e.target.value)}>
-            <option value="">Choose a lecture…</option>
-            <LectureOptions all={all} />
+        Course
+        <div className="up-row">
+          <select value={course} onChange={(e) => setCourse(e.target.value)}>
+            <option value="">Choose a course…</option>
+            {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
-        </label>
-        <label className="up-pick">
-          Part title
-          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Random Forests" />
-        </label>
-        <button type="button" className="btn" disabled={!parent || !title.trim()} onClick={addPart}>Add</button>
-      </details>
-
+          <div className="up-popover-wrap" ref={wrapRef}>
+            <button type="button" className="icon-btn" title="Add a course" aria-label="Add a course"
+              onClick={() => setOpen((o) => !o)}>+</button>
+            {open && (
+              <div className="up-popover" role="dialog" aria-label="Add course">
+                <label>
+                  Course name
+                  <input ref={nameRef} type="text" placeholder="Software Engineering" autoFocus
+                    onKeyDown={(e) => { if (e.key === "Enter") addCourse(); else if (e.key === "Escape") setOpen(false); }} />
+                </label>
+                <div className="up-popover-actions">
+                  <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
+                  <button type="button" className="btn btn-primary" onClick={addCourse}>Add</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </label>
+      <label className="up-pick">
+        Lecture
+        <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="1-introduction" />
+        <small className="up-hint">The new lecture this material belongs to.</small>
+      </label>
       {FIELDS.map((f) => <Drop key={f.id} {...f} />)}
       <div className="up-actions">
         <button className="btn btn-primary">Ingest</button>
