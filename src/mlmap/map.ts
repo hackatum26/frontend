@@ -1,5 +1,5 @@
 // The map view: org-chart layout of the model tree, SVG rendering, pan & zoom.
-import { COURSE_NAMES, RELATED, byId, courseColor, coverage, facetValue, familyColor, isConcept, root, treeNodes } from "./data";
+import { COURSE_NAMES, RELATED, byId, courseColor, coverage, facetValue, familyColor, isConcept, roots, treeNodes } from "./data";
 import { select } from "./store";
 import type { Box, FilterState } from "@/api/types";
 import { closest, svgEl } from "./util";
@@ -135,11 +135,16 @@ function place(n: Box, x0: number, y: number): void {
   });
 }
 
+/** Each root (usually one Field, but several draw as independent trees) gets its own subtree, side by side. */
 function layout(): void {
   geo.clear();
-  prep(root, 0);
-  plan(root);
-  place(root, 0, 0);
+  let x = 0;
+  for (const r of roots) {
+    prep(r, 0);
+    plan(r);
+    place(r, x, 0);
+    x += G(r).subW + GROUP_GAP;
+  }
 }
 
 // ───────── rendering ─────────
@@ -158,24 +163,24 @@ function renderEdges(layer: SVGGElement): void {
     const dir = Math.sign(tx - px);
     return dir === 0 ? "" : `V${busY - R} Q${px},${busY} ${px + dir * R},${busY} H${tx - dir * R} Q${tx},${busY} ${tx},${busY + R} `;
   };
-  const edge = (d: string) => svgEl("path", { d, class: "edge", "marker-end": "url(#arrow)" }, layer);
+  const edge = (d: string, depth: number) => svgEl("path", { d, class: "edge", "marker-end": "url(#arrow)", "data-depth": depth }, layer);
 
   for (const n of treeNodes) {
     if (!n.children.length) continue;
     const g = G(n);
     if (g.compact) { // indented list: trunk down the left side of the parent box
       const tx = g.x + STACK_TRUNK;
-      for (const c of n.children) { const cg = G(c); edge(`M${tx},${g.y + g.h} ${elbow(tx, cg.x - 2, cg.y + cg.h / 2)}`); }
+      for (const c of n.children) { const cg = G(c); edge(`M${tx},${g.y + g.h} ${elbow(tx, cg.x - 2, cg.y + cg.h / 2)}`, cg.depth); }
       continue;
     }
     const px = g.x + g.w / 2, py = g.y + g.h, busY = py + LEVEL_GAP / 2;
     for (const sl of g.slots) {
       if ("col" in sl) {
         const tx = sl.col.trunkX;
-        for (const item of sl.col.items) { const ig = G(item); edge(`M${px},${py} ${bus(px, busY, tx)}${elbow(tx, ig.x - 2, ig.y + ig.h / 2)}`); }
+        for (const item of sl.col.items) { const ig = G(item); edge(`M${px},${py} ${bus(px, busY, tx)}${elbow(tx, ig.x - 2, ig.y + ig.h / 2)}`, ig.depth); }
       } else {
         const cg = G(sl.node);
-        edge(`M${px},${py} ${bus(px, busY, cg.x + cg.w / 2)}V${cg.y - 2}`);
+        edge(`M${px},${py} ${bus(px, busY, cg.x + cg.w / 2)}V${cg.y - 2}`, cg.depth);
       }
     }
   }
@@ -202,7 +207,7 @@ function renderRelated(lines: SVGGElement, labels: SVGGElement): void {
     const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
     const k = sameColumn ? 24 + dist * 0.25 : Math.max(40, dist * 0.3);
     const c1 = { x: p1.x + p1.nx * k, y: p1.y + p1.ny * k }, c2 = { x: p2.x + p2.nx * k, y: p2.y + p2.ny * k };
-    const ids = { "data-a": a.id, "data-b": b.id };
+    const ids = { "data-a": a.id, "data-b": b.id, "data-depth": Math.max(ga.depth, gb.depth) };
     svgEl("path", { d: `M${p1.x},${p1.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${p2.x},${p2.y}`, class: "edge-related", "marker-end": "url(#arrow-dotted)", ...ids }, lines);
     if (r.label) {
       // point on the bezier at t = 0.5
@@ -216,10 +221,10 @@ function renderRelated(lines: SVGGElement, labels: SVGGElement): void {
 function renderNodes(layer: SVGGElement): void {
   for (const n of treeNodes) {
     const g = G(n);
-    const cls = ["node", n === root ? "is-root" : isConcept(n) ? "is-concept" : "", n.kind === "category" ? "category" : ""].filter(Boolean).join(" ");
+    const cls = ["node", roots.includes(n) ? "is-root" : isConcept(n) ? "is-concept" : "", n.kind === "category" ? "category" : ""].filter(Boolean).join(" ");
     const el = svgEl("g", {
       class: cls, style: `--g:${familyColor(n)}`,
-      transform: `translate(${g.x},${g.y})`, tabindex: 0, role: "button", "aria-label": n.label, "data-id": n.id,
+      transform: `translate(${g.x},${g.y})`, tabindex: 0, role: "button", "aria-label": n.label, "data-id": n.id, "data-depth": g.depth,
     }, layer);
     const rx = n.kind === "category" ? 17 : 8;
     svgEl("rect", { class: "box", width: g.w, height: g.h, rx, ry: rx }, el);
@@ -288,9 +293,28 @@ export function paintTags(facetId: string | null): void {
   }
 }
 
+// ───────── level of detail ─────────
+// k at which depth 2, 3, 4, 5 become visible; depth 0-1 (roots, top-level families) always show, deep zoom shows all.
+const LOD_THRESHOLDS = [0.4, 0.65, 1.0, 1.4];
+function maxVisibleDepth(k: number): number {
+  if (k >= LOD_THRESHOLDS.at(-1)!) return Infinity;
+  let d = 1;
+  for (const t of LOD_THRESHOLDS) { if (k >= t) d++; else break; }
+  return d;
+}
+function updateLOD(): void {
+  const maxDepth = maxVisibleDepth(view.k);
+  vp.querySelectorAll<SVGElement>("[data-depth]").forEach((el) => {
+    el.classList.toggle("lod-hidden", Number(el.dataset.depth) > maxDepth);
+  });
+}
+
 // ───────── pan & zoom ─────────
 const view = { x: 0, y: 0, k: 1 };
-const applyView = (): void => vp.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
+const applyView = (): void => {
+  vp.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
+  updateLOD();
+};
 function svgSize(): { w: number; h: number } { const r = svg?.getBoundingClientRect(); return { w: r?.width ?? 0, h: r?.height ?? 0 }; }
 
 export function fit(): void {

@@ -54,9 +54,10 @@ for (const f of FACETS) for (const v of f.values) if (byId.has(v.id)) tagBoxes.s
 
 export const isConcept = (n: Box): boolean => n.view === "concepts";
 
-let rootBox: Box | undefined;
 /** Top-level boxes of the concept view (Math & Inference, Optimization, …). */
 export const conceptGroups: Box[] = [];
+/** Top-level boxes of the tree view: usually one Field, but several draw as independent trees in the same map. */
+export const roots: Box[] = [];
 for (const n of byId.values()) {
   if (n.parent) {
     const p = byId.get(n.parent);
@@ -64,11 +65,12 @@ for (const n of byId.values()) {
   } else if (isConcept(n)) {
     conceptGroups.push(n);
   } else {
-    rootBox = n;
+    roots.push(n);
   }
 }
-if (!rootBox) throw new Error("MAP_DATA has no root box");
-export const root: Box = rootBox;
+if (!roots.length) throw new Error("MAP_DATA has no root box");
+/** The primary field's root (document title, default selection, breadcrumb "home"). */
+export const root: Box = roots[0];
 /** Boxes of the model tree (map rows). */
 export const treeNodes = [...byId.values()].filter((n) => !isConcept(n));
 
@@ -79,18 +81,18 @@ export function ancestors(n: Box): Box[] {
 }
 
 // ───────── families ─────────
-/** The root's own children (Classical Methods, Neural Networks, …): declaration order sets their colours. */
-export const FAMILIES: Box[] = root.children;
-/** The family a box belongs to: the root's child it descends from, or its own concept root. Null for the root itself. */
+/** Every root's own children (Classical Methods, Neural Networks, …): declaration order sets their colours. */
+export const FAMILIES: Box[] = roots.flatMap((r) => r.children);
+/** The family a box belongs to: the root's child it descends from, or its own concept root. Null for a root itself. */
 export function familyOf(n: Box): Box | null {
-  if (n === root) return null;
-  const chain = [...ancestors(n), n].filter((b) => b !== root);
+  if (roots.includes(n)) return null;
+  const chain = [...ancestors(n), n].filter((b) => !roots.includes(b));
   return chain[0] ?? null;
 }
 const familyColorOf = new Map(FAMILIES.map((f, i) => [f.id, tone(i)]));
 /** A box's colour: by family, or the fixed concept / root colour for those structural kinds. */
 export function familyColor(n: Box): string {
-  if (n === root) return "var(--root)";
+  if (roots.includes(n)) return "var(--root)";
   if (isConcept(n)) return "var(--con)";
   const f = familyOf(n);
   return (f && familyColorOf.get(f.id)) ?? "var(--mm-muted)";

@@ -129,8 +129,10 @@ body {
   paint-order: stroke; stroke: var(--mm-bg); stroke-width: 4px; stroke-linejoin: round;
 }
 
-.node { cursor: pointer; }
+.node { cursor: pointer; transition: opacity .18s; }
 .node rect.box { stroke-width: 1.5; transition: stroke-width .12s; }
+.edge, .edge-related, .edge-label { transition: opacity .18s; }
+.node.lod-hidden, .edge.lod-hidden, .edge-related.lod-hidden, .edge-label.lod-hidden { opacity: 0; pointer-events: none; }
 .node text.label { font-size: 13px; font-weight: 550; fill: var(--mm-text); pointer-events: none; }
 .node.category text.label { font-weight: 700; font-size: 13.5px; }
 .node:hover rect.box { stroke-width: 2.5; }

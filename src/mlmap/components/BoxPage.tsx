@@ -2,7 +2,7 @@
 import { useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from "react";
 import {
   COURSES, COURSE_NAMES, FACETS, RELATED, ancestors, boxLectures, byId, courseColor, courseItems, courseShort, facetValue, familyColor, familyOf,
-  inheritedUses, isConcept, isQuestion, lecByKey, root, tagBoxes, treeNodes, usedBy, usedViaFamily, box,
+  inheritedUses, isConcept, isQuestion, lecByKey, root, roots, tagBoxes, treeNodes, usedBy, usedViaFamily, box,
 } from "../data";
 import { focusGlossaryEntry } from "../glossary";
 import { inline, prose } from "../markdown";
@@ -117,7 +117,7 @@ function BoxOverview({ n }: { n: Box }) {
       )}
       <h2 className="box-title">{n.label}</h2>
       {n.type && <p className="type">{n.type}</p>}
-      {n !== root && (
+      {!roots.includes(n) && (
         <span className={`group-tag${isConcept(n) ? " g-con" : ""}`} style={{ "--g": familyColor(n) } as CSSProperties}>
           {isConcept(n) ? "Concept" : familyOf(n)?.label ?? ""}
         </span>
