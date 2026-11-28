@@ -1,8 +1,9 @@
 // The data model: boxes, their relations, course material and lectures, all derived once from MAP_DATA.
 import type {
-  Box, CourseMaterial, Entry, Item, ItemEntry, KeyPointEntry, Lecture, QuestionItem, Questions, Topic, TopicEntry,
+  Box, Course, CourseMaterial, Entry, Item, ItemEntry, KeyPointEntry, Lecture, QuestionItem, Questions, Topic, TopicEntry,
 } from "@/api/types";
 import { getQuestions } from "@/api/client";
+import { HIDDEN_COURSE, HIDDEN_COURSE_TITLE, isHiddenCourseUnlocked } from "@/api/mock";
 import { pushTo, uniq } from "./util";
 
 const DATA = window.MAP_DATA;
@@ -26,7 +27,15 @@ export const COURSES = DATA.courses ?? [];
 export const COURSE_NAMES: Record<string, string> = Object.fromEntries(COURSES.map((c) => [c.id, c.title]));
 /** A course's own abbreviation, else its id upper-cased ("i2dl" → "I2DL"). */
 export const courseShort = (id: string): string => COURSES.find((c) => c.id === id)?.short ?? id.toUpperCase();
-const courseColorOf = new Map(COURSES.map((c, i) => [c.id, tone(i)]));
+/**
+ * Courses shown in the lectures view although the data has no lectures for them yet.
+ * Software Engineering only appears after its fake upload (src/api/mock.ts).
+ */
+export const PLACEHOLDER_COURSES: Course[] = [
+  { id: HIDDEN_COURSE, title: HIDDEN_COURSE_TITLE },
+  { id: "hg", title: "Human Genomics" },
+].filter((c) => !COURSES.some((x) => x.id === c.id) && (c.id !== HIDDEN_COURSE || isHiddenCourseUnlocked()));
+const courseColorOf = new Map([...COURSES, ...PLACEHOLDER_COURSES].map((c, i) => [c.id, tone(i)]));
 export const courseColor = (id: string): string => courseColorOf.get(id) ?? "var(--mm-muted)";
 /** Every course an upload accepts, including ones without data yet. */
 export const UPLOAD_COURSES = DATA.uploadCourses ?? COURSES;

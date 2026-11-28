@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { packsById } from '../mascotPacks.ts'
 import { getProgress, statusOf, type ProgressMap } from '../progress.ts'
-import { getLecture } from '../questions.ts'
+import { cardsOfCourse } from '../questions.ts'
 import { getRewards, spendPoints } from '../rewards.ts'
 import { loadJson, saveJson } from '../storage.ts'
 import { DEPARTMENTS, MAX_LEVEL, departmentsById, type DepartmentDef, type Upgrade } from './departments.ts'
@@ -68,7 +68,7 @@ function commit(next: MarketState) {
 
 export interface Shelves {
   total: number
-  /** Empty shelves = cards of the lecture you got wrong. */
+  /** Empty shelves = cards of the course you got wrong. */
   empty: number
   /** Expired shelves = cards you knew but that are due for a review (spaced repetition). */
   expired: number
@@ -78,12 +78,12 @@ export interface Shelves {
   correct: number
   /** Shelves that sell: only cards you currently know (same as `correct`). */
   stocked: number
-  /** Share of the lecture's cards you currently know (correct and not due). */
+  /** Share of the course's cards you currently know (correct and not due). */
   mastery: number
 }
 
 export function shelvesOf(def: DepartmentDef, progress: ProgressMap, now = Date.now()): Shelves {
-  const cards = getLecture(def.lectureId).cards
+  const cards = cardsOfCourse(def.course)
   const statuses = cards.map((c) => statusOf(progress, c.id, now))
   const empty = statuses.filter((s) => s === 'wrong').length
   const expired = statuses.filter((s) => s === 'due').length

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { QUIZ_PATHS } from './quizRoute.ts'
-import { LECTURES, bloomIndex, cardsById, getLecture, type Card } from './questions.ts'
+import { COURSES, bloomIndex, cardsById, cardsOfCourse, firstLectureOf, getLecture, type Card } from './questions.ts'
 import {
   REVIEW_DAYS,
   needsPractice,
@@ -43,7 +43,8 @@ function byBloom(a: Card, b: Card) {
 export default function ReviewDeck() {
   const progress = useProgress()
   const lecture = getLecture(useCurrentLecture())
-  const cards = lecture.cards
+  // One chip per course: its cards are those of all its lectures.
+  const cards = cardsOfCourse(lecture.course)
   const [filter, setFilter] = useState<Filter>('all')
   const [practiceIds, setPracticeIds] = useState<string[] | null>(null)
 
@@ -74,23 +75,24 @@ export default function ReviewDeck() {
   return (
     <section className="game deck">
       <div className="lecture-tabs" role="group" aria-label="Lecture">
-        {LECTURES.map((l) => {
-          const wrongInLecture = l.cards.filter((c) => needsPractice(statusOf(progress, c.id))).length
+        {COURSES.map((course) => {
+          const wrongInCourse = cardsOfCourse(course).filter((c) => needsPractice(statusOf(progress, c.id))).length
+          const active = course === lecture.course
           return (
             <button
-              key={l.id}
+              key={course}
               type="button"
-              className={l.id === lecture.id ? 'chip active' : 'chip'}
-              aria-pressed={l.id === lecture.id}
+              className={active ? 'chip active' : 'chip'}
+              aria-pressed={active}
               onClick={() => {
-                setCurrentLecture(l.id)
+                if (!active) setCurrentLecture(firstLectureOf(course))
                 setFilter('all')
               }}
             >
-              {l.course}
-              {wrongInLecture > 0 && (
-                <span className="chip-count chip-wrong" aria-label={`${wrongInLecture} to practice`}>
-                  {wrongInLecture}
+              {course}
+              {wrongInCourse > 0 && (
+                <span className="chip-count chip-wrong" aria-label={`${wrongInCourse} to practice`}>
+                  {wrongInCourse}
                 </span>
               )}
             </button>
@@ -193,7 +195,7 @@ export default function ReviewDeck() {
 
       {seen > 0 && (
         <button type="button" className="link reset" onClick={resetLecture}>
-          Reset results for this lecture
+          Reset results for this course
         </button>
       )}
     </section>

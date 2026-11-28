@@ -5,7 +5,7 @@ const TRUE_FALSE = ['True', 'False']
 export const machineLearning: Lecture = {
   id: 'machine-learning',
   course: 'Machine Learning',
-  title: 'Lecture 2: The Robot Chef Academy',
+  title: 'Lecture 2: k-Nearest Neighbours',
   intro:
     'Chef Byte is a robot who wants to become the best cook in town, but it only learns from data. Train it well before the grand tasting!',
   cards: [
@@ -183,3 +183,19 @@ export const machineLearning: Lecture = {
     },
   ],
 }
+
+/** The other Machine Learning lectures: listed, but without questions yet. */
+function mockLecture(number: number): Lecture {
+  return {
+    id: `machine-learning-lecture-${number}`,
+    course: 'Machine Learning',
+    title: `Lecture ${number}: Decision Trees`,
+    intro: `Placeholder for Machine Learning Lecture ${number}.`,
+    cards: [],
+  }
+}
+
+export const machineLearningLectures: Lecture[] = Array.from({ length: 5 }, (_, index) => {
+  const number = index + 1
+  return number === 2 ? machineLearning : mockLecture(number)
+})

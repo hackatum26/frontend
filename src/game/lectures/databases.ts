@@ -3,9 +3,9 @@ import type { Lecture } from '../cards.ts'
 const TRUE_FALSE = ['True', 'False']
 
 export const databases: Lecture = {
-  id: 'databases',
-  course: 'Databases',
-  title: 'Lecture 4: The Kingdom of Relatia',
+  id: 'sotwareengineering',
+  course: 'Software Engineering',
+  title: 'Lecture 4: Software Patterns',
   intro:
     'Archmage Tabula keeps the whole kingdom in tables: dragons, knights, potions and gold. Help her keep the data correct before the dragons notice.',
   cards: [

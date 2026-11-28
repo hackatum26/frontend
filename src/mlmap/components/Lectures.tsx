@@ -3,7 +3,7 @@
 // order (grouped by the lecture's sections), exercises and exam questions.
 import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import {
-  COURSES, COURSE_NAMES, LECTURES, STAR_LEGEND, box, byId, courseColor, courseShort, entryItem, entryText, entryTopic, lecByKey, lecQuestions, root,
+  COURSES, COURSE_NAMES, LECTURES, PLACEHOLDER_COURSES, STAR_LEGEND, box, byId, courseColor, courseShort, entryItem, entryText, entryTopic, lecByKey, lecQuestions, root,
 } from "../data";
 import { filterResult } from "../filters";
 import { fileHref, inline, prose } from "../markdown";
@@ -103,7 +103,8 @@ export function Lectures() {
   const readerRef = useRef<HTMLElement>(null);
   const tocRef = useRef<HTMLOListElement>(null);
 
-  const courses = COURSES.filter((c) => LECTURES.some((l) => l.course === c.id));
+  // Courses with lectures, plus the ones that get their material later (shown empty).
+  const courses = [...COURSES.filter((c) => LECTURES.some((l) => l.course === c.id)), ...PLACEHOLDER_COURSES];
   const all = tab === "all";
   const matches = searchResult(query).lectures;
   const { active, hit } = filterResult(filters);
@@ -140,11 +141,13 @@ export function Lectures() {
                 <LectureCard key={l.key} l={l} selected={l.key === lectureKey} boxId={selectedId} match={!!matches?.has(l.key)} hit={active ? hit : null} />
               ))}
             </ol>
+            {!LECTURES.some((l) => l.course === c.id) && <p className="lec-empty muted">No lectures yet.</p>}
           </section>
         ))}
       </div>
       <div className="lec-split">
         <ol className="lec-toc" ref={tocRef}>
+          {!all && !LECTURES.some((l) => l.course === tab) && <li className="lec-empty muted">No lectures yet.</li>}
           {!all && LECTURES.filter((l) => l.course === tab).map((l) => (
             <li key={l.key}>
               <button className={["toc-lec", !l.file && l.no ? "upcoming" : "", l.key === lectureKey ? "selected" : "", matches?.has(l.key) ? "match" : ""].filter(Boolean).join(" ")}

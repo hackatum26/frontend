@@ -6,9 +6,9 @@ import { setCurrentLecture } from '../currentLecture.ts'
 import { MASCOT_PACKS, packsById } from '../mascotPacks.ts'
 import type { Mood } from '../mascotLines.ts'
 import { timeTravel, useProgress, type ProgressMap } from '../progress.ts'
-import { getLecture } from '../questions.ts'
+import { firstLectureOf } from '../questions.ts'
 import { balanceOf, useRewards } from '../rewards.ts'
-import { DEPARTMENTS, MAX_LEVEL, UPCOMING, type DepartmentDef } from './departments.ts'
+import { DEPARTMENTS, MAX_LEVEL, type DepartmentDef } from './departments.ts'
 import {
   CAP_HOURS,
   assignManager,
@@ -38,7 +38,7 @@ function formatDuration(hours: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`
 }
 
-/** Opens another Quiz sub-tab with this department's lecture selected. */
+/** Opens another Quiz sub-tab with this department's course selected. */
 function goTo(navigate: NavigateFunction, tab: 'play' | 'cards', lectureId: string) {
   setCurrentLecture(lectureId)
   navigate(QUIZ_PATHS[tab])
@@ -116,7 +116,7 @@ export default function MarketView() {
           <li>
             <span className="how-icon" aria-hidden="true">🏗️</span>
             <strong>Build</strong>
-            <span>Spend points on departments. Upgrades also need you to know the lecture’s cards.</span>
+            <span>Spend points on departments. Upgrades also need you to know the course’s cards.</span>
           </li>
           <li>
             <span className="how-icon" aria-hidden="true">🧺</span>
@@ -186,15 +186,6 @@ export default function MarketView() {
             selected={def.id === selected.id}
             onSelect={() => setSelectedId(def.id)}
           />
-        ))}
-        {UPCOMING.map((u) => (
-          <div key={u.name} className="dept upcoming">
-            <span className="dept-emoji" aria-hidden="true">
-              {u.emoji}
-            </span>
-            <strong>{u.name}</strong>
-            <span className="dept-sub">Opens with a future lecture</span>
-          </div>
         ))}
         <div className="entrance" aria-hidden="true">
           🚪 Entrance
@@ -359,7 +350,7 @@ interface PanelProps {
 
 function DepartmentPanel({ def, built, progress, balance, owned, departments, onNotice }: PanelProps) {
   const navigate = useNavigate()
-  const lecture = getLecture(def.lectureId)
+  const lectureId = firstLectureOf(def.course)
   const shelves = shelvesOf(def, progress)
 
   if (!built) {
@@ -370,7 +361,7 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
           {def.emoji} {def.name}
         </h2>
         <p>{def.description}</p>
-        <p className="dept-lecture">Runs on: {lecture.course}</p>
+        <p className="dept-lecture">Runs on: {def.course}</p>
         <button
           type="button"
           className="btn btn-primary btn-large"
@@ -381,7 +372,7 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
         </button>
         {missing > 0 && (
           <p className="pack-missing">
-            You need {missing} more points. <Link to={QUIZ_PATHS.play} onClick={() => setCurrentLecture(def.lectureId)}>Earn them in Play</Link>.
+            You need {missing} more points. <Link to={QUIZ_PATHS.play} onClick={() => setCurrentLecture(lectureId)}>Earn them in Play</Link>.
           </p>
         )}
       </div>
@@ -400,7 +391,7 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
         <Stars level={built.level} />
       </div>
       <p>{def.description}</p>
-      <p className="dept-lecture">Runs on: {lecture.course}</p>
+      <p className="dept-lecture">Runs on: {def.course}</p>
 
       <div className="dept-stats">
         <div>
@@ -429,7 +420,7 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
           🧺 Shelves: {shelves.stocked} of {shelves.total} stocked
         </h3>
         <p className="dept-explain">
-          Every shelf holds one {lecture.course} card. A wrong answer empties its shelf. And because
+          Every shelf holds one {def.course} card. A wrong answer empties its shelf. And because
           learning once isn’t enough, products expire: each card needs a review after 1, 3, 7, 14 and
           30 days. Empty and expired shelves sell nothing.
         </p>
@@ -460,12 +451,12 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
         )}
         <div className="dept-actions">
           {shelves.empty + shelves.expired > 0 && (
-            <button type="button" className="btn btn-danger" onClick={() => goTo(navigate, 'cards', def.lectureId)}>
+            <button type="button" className="btn btn-danger" onClick={() => goTo(navigate, 'cards', lectureId)}>
               Restock: practice wrong &amp; due cards
             </button>
           )}
-          <button type="button" className="btn btn-secondary" onClick={() => goTo(navigate, 'play', def.lectureId)}>
-            Play a {lecture.course} quiz
+          <button type="button" className="btn btn-secondary" onClick={() => goTo(navigate, 'play', lectureId)}>
+            Play a {def.course} quiz
           </button>
         </div>
       </div>
@@ -485,7 +476,7 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
               </li>
               <li className={check.enoughMastery ? 'ok' : ''}>
                 {check.enoughMastery ? '✓' : '✗'} Know {Math.round(check.next.mastery * 100)}% of the{' '}
-                {lecture.course} cards (now {Math.round(shelves.mastery * 100)}%)
+                {def.course} cards (now {Math.round(shelves.mastery * 100)}%)
               </li>
             </ul>
             <button
