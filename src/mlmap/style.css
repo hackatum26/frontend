@@ -199,7 +199,7 @@ svg:has(.node.selected) .edge-link:not(.active) { opacity: .12; }
 /* "+N": how many children appear out of this box at the next zoom step */
 .node .more-pill { fill: var(--surface); stroke: var(--g); stroke-width: 1.2; }
 .node .more-text {
-  font-size: calc(10px * var(--s, 1)); font-weight: 700;
+  font-size: calc(14px * var(--s, 1)); font-weight: 700;
   fill: var(--mm-muted); pointer-events: none;
 }
 
