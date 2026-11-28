@@ -4,7 +4,7 @@ const TRUE_FALSE = ['True', 'False']
 
 export const machineLearning: Lecture = {
   id: 'machine-learning',
-  course: 'Machine Learning 101',
+  course: 'Machine Learning',
   title: 'Lecture 2: The Robot Chef Academy',
   intro:
     'Chef Byte is a robot who wants to become the best cook in town, but it only learns from data. Train it well before the grand tasting!',

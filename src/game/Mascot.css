@@ -229,3 +229,161 @@
     transition: none !important;
   }
 }
+
+/* ---------- Shared parts of the drawn mascots (Face.tsx) ---------- */
+
+.drawn {
+  display: block;
+  overflow: visible;
+}
+.m-shadow {
+  fill: #000;
+  opacity: 0.12;
+}
+.m-face {
+  fill: #2a1a14;
+}
+.m-stroke {
+  fill: none;
+  stroke: #2a1a14;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  &.thin {
+    stroke-width: 2.2;
+  }
+}
+.m-glint {
+  fill: #fff;
+}
+.m-blush {
+  fill: #ff8fa3;
+  opacity: 0.6;
+}
+.m-tongue {
+  fill: #ff7a8a;
+}
+.m-tear {
+  fill: #60a5fa;
+  animation: m-tear 1.6s ease-in infinite;
+}
+.m-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: m-blink 4s infinite;
+}
+
+/* Ears, leaves and gills: droop when sad, wiggle when happy */
+.m-part-left,
+.m-part-right,
+.sprout-top {
+  transition: transform 0.3s ease-out;
+}
+.mascot-sad .m-part-left {
+  transform: rotate(-32deg);
+}
+.mascot-sad .m-part-right {
+  transform: rotate(32deg);
+}
+.mascot-sad .sprout-top {
+  transform: rotate(-20deg);
+}
+.mascot-happy .m-part-left {
+  animation: fox-wiggle-left 0.4s ease-in-out 3;
+}
+.mascot-happy .m-part-right {
+  animation: fox-wiggle-right 0.4s ease-in-out 3;
+}
+
+/* ---------- Miso the cat ---------- */
+
+.cat-fur {
+  fill: #9aa5b1;
+}
+.cat-inner {
+  fill: #f7c1cf;
+}
+.cat-stripe {
+  fill: none;
+  stroke: #6b7785;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.cat-muzzle {
+  fill: #f4f1ec;
+}
+.cat-nose {
+  fill: #f28ba8;
+}
+.cat-whisker {
+  fill: none;
+  stroke: #4b5563;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+/* ---------- Sprout the plant ---------- */
+
+.sprout-stem {
+  fill: none;
+  stroke: #4a9a4a;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.sprout-leaf {
+  fill: #5cb85c;
+  &.light {
+    fill: #7fd07f;
+  }
+}
+.sprout-vein {
+  fill: none;
+  stroke: #3f8f3f;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.sprout-pot {
+  fill: #d9774b;
+}
+.sprout-rim {
+  fill: #c4622f;
+}
+.sprout-flower circle {
+  fill: #ffd1dc;
+}
+.sprout-flower .sprout-flower-center {
+  fill: #ffc800;
+}
+.sprout-flower {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: m-bloom 0.5s ease-out;
+}
+
+/* ---------- Lumi the axolotl ---------- */
+
+.axo-skin {
+  fill: #f7a8c4;
+}
+.axo-belly {
+  fill: #fcd3e1;
+}
+.axo-spot {
+  fill: #e88bb0;
+}
+.axo-gill {
+  fill: none;
+  stroke: #e2669a;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+@keyframes m-bloom {
+  from {
+    transform: scale(0);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+}

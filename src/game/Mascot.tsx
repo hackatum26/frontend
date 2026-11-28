@@ -1,27 +1,26 @@
+import type { ComponentType } from 'react'
 import FoxMascot from './FoxMascot.tsx'
-import { DEFAULT_PACK } from './mascotPacks.ts'
+import AxolotlMascot from './mascots/AxolotlMascot.tsx'
+import CatMascot from './mascots/CatMascot.tsx'
+import SproutMascot from './mascots/SproutMascot.tsx'
 import type { Mood } from './mascotLines.ts'
+import { packsById } from './mascotPacks.ts'
+import { packPhotos } from './mascotPhotos.ts'
 import { useRewards } from './rewards.ts'
 import './Mascot.css'
 
-// Pingu pack: every picture in these folders is picked up automatically.
-// To add one, drop a .jpg/.png into src/assets/pingu/<happy|sad|neutral>/.
-function urls(modules: Record<string, string>): string[] {
-  return Object.keys(modules)
-    .sort()
-    .map((path) => modules[path])
+/** Drawn mascots by pack ID. Unknown packs fall back to the fox. */
+const DRAWINGS: Record<string, ComponentType<{ mood: Mood; size: number }>> = {
+  fox: FoxMascot,
+  cat: CatMascot,
+  sprout: SproutMascot,
+  axolotl: AxolotlMascot,
 }
 
-const PINGU_PICTURES: Record<Mood, string[]> = {
-  idle: urls(import.meta.glob<string>('../assets/pingu/neutral/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' })),
-  happy: urls(import.meta.glob<string>('../assets/pingu/happy/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' })),
-  sad: urls(import.meta.glob<string>('../assets/pingu/sad/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' })),
-}
-
-const PINGU_ALT: Record<Mood, string> = {
-  idle: 'Pingu waits for your answer',
-  happy: 'Pingu cheers',
-  sad: 'Pingu is upset',
+const MOOD_TEXT: Record<Mood, string> = {
+  idle: 'waits for your answer',
+  happy: 'cheers',
+  sad: 'is upset',
 }
 
 interface MascotProps {
@@ -38,23 +37,25 @@ interface MascotProps {
 export default function Mascot({ mood, message, size = 96, variant = 0, pack }: MascotProps) {
   const rewards = useRewards()
   const packId = pack ?? rewards.active
-  const pictures = PINGU_PICTURES[mood]
-  const usePingu = packId === 'pingu' && pictures.length > 0
+  const info = packsById.get(packId)
+  // Photo packs show their pictures; while a mood has none yet, the fox stands in.
+  const pictures = info?.photos ? packPhotos(packId, mood) : []
+  const Drawing = DRAWINGS[packId] ?? FoxMascot
 
   return (
     <div className={`mascot mascot-${mood}`}>
-      {usePingu ? (
+      {pictures.length > 0 ? (
         // Re-mount on change so the reaction animation plays every time.
         <div
           className="mascot-art mascot-photo"
           style={{ width: size, height: size }}
-          key={`${mood}-${variant % pictures.length}`}
+          key={`${packId}-${mood}-${variant % pictures.length}`}
         >
-          <img src={pictures[variant % pictures.length]} alt={PINGU_ALT[mood]} />
+          <img src={pictures[variant % pictures.length]} alt={`${info?.name ?? 'Mascot'} ${MOOD_TEXT[mood]}`} />
         </div>
       ) : (
-        <div className="mascot-art mascot-drawing" key={`${DEFAULT_PACK}-${mood}`}>
-          <FoxMascot mood={mood} size={size} />
+        <div className="mascot-art mascot-drawing" key={`${packId}-${mood}`}>
+          <Drawing mood={mood} size={size} />
         </div>
       )}
       {message && (
