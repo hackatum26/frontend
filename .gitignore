@@ -8,7 +8,8 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
-dist
+# anchored: public/img/dist/ holds shipped figures, not build output
+/dist
 dist-ssr
 *.local
 
