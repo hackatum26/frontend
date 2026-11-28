@@ -1,4 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { Link, useNavigate, type NavigateFunction } from 'react-router'
+import { QUIZ_PATHS } from '../quizRoute.ts'
 import Mascot from '../Mascot.tsx'
 import { setCurrentLecture } from '../currentLecture.ts'
 import { MASCOT_PACKS, packsById } from '../mascotPacks.ts'
@@ -36,9 +38,10 @@ function formatDuration(hours: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`
 }
 
-function goTo(tab: 'quiz' | 'cards', lectureId: string) {
+/** Opens another Quiz sub-tab with this department's lecture selected. */
+function goTo(navigate: NavigateFunction, tab: 'play' | 'cards', lectureId: string) {
   setCurrentLecture(lectureId)
-  window.location.hash = tab
+  navigate(QUIZ_PATHS[tab])
 }
 
 export default function MarketView() {
@@ -355,6 +358,7 @@ interface PanelProps {
 }
 
 function DepartmentPanel({ def, built, progress, balance, owned, departments, onNotice }: PanelProps) {
+  const navigate = useNavigate()
   const lecture = getLecture(def.lectureId)
   const shelves = shelvesOf(def, progress)
 
@@ -377,7 +381,7 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
         </button>
         {missing > 0 && (
           <p className="pack-missing">
-            You need {missing} more points. <a href="#quiz" onClick={() => setCurrentLecture(def.lectureId)}>Earn them in the Quiz</a>.
+            You need {missing} more points. <Link to={QUIZ_PATHS.play} onClick={() => setCurrentLecture(def.lectureId)}>Earn them in Play</Link>.
           </p>
         )}
       </div>
@@ -456,11 +460,11 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
         )}
         <div className="dept-actions">
           {shelves.empty + shelves.expired > 0 && (
-            <button type="button" className="btn btn-danger" onClick={() => goTo('cards', def.lectureId)}>
+            <button type="button" className="btn btn-danger" onClick={() => goTo(navigate, 'cards', def.lectureId)}>
               Restock: practice wrong &amp; due cards
             </button>
           )}
-          <button type="button" className="btn btn-secondary" onClick={() => goTo('quiz', def.lectureId)}>
+          <button type="button" className="btn btn-secondary" onClick={() => goTo(navigate, 'play', def.lectureId)}>
             Play a {lecture.course} quiz
           </button>
         </div>
@@ -535,7 +539,7 @@ function DepartmentPanel({ def, built, progress, balance, owned, departments, on
           })}
         </div>
         <p className="dept-hint">
-          More managers with bigger bonuses are in the <a href="#mascots">Mascots</a> tab.
+          More managers with bigger bonuses are in the <Link to={QUIZ_PATHS.mascots}>Mascots</Link> tab.
         </p>
       </div>
     </div>

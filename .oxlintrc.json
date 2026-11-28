@@ -1,8 +1,19 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "oxc"],
+  "ignorePatterns": ["ML-resources/**"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/mlmap/**"],
+      "rules": {
+        "eslint/no-control-regex": "off",
+        "react/only-export-components": "off",
+        "react-hooks/exhaustive-deps": "off"
+      }
+    }
+  ]
 }

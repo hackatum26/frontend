@@ -1,32 +1,54 @@
-# React + TypeScript + Vite
+# Lecture Graph
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Interactive map of a field's topics and concepts: a lineage **Map** and a
+**Lectures** view that follows its courses lecture by lecture, with their
+exercises and old exam questions. The reference field is Machine Learning
+(four TUM courses), but nothing in the code is specific to it — see
+`GLOSSARY.md` for the field/topic/course model.
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Content
+
+`public/data/map-data.json`, `public/data/questions.json` and
+`public/data/tags.json` are **generated** — do not hand-edit them. The first
+two are the committed output of `ML-resources`' content pipeline, converted to
+JSON:
+
+```sh
+mkdir -p public/data
+node -e "globalThis.window={};eval(require('fs').readFileSync('../ML-resources/js/content.js','utf8'));require('fs').writeFileSync('public/data/map-data.json',JSON.stringify(window.MAP_DATA))"
+node -e "globalThis.window={};eval(require('fs').readFileSync('../ML-resources/js/questions.js','utf8'));require('fs').writeFileSync('public/data/questions.json',JSON.stringify(window.QUESTIONS))"
+```
+
+`tags.json` holds the facet/value vocabulary shared by every field (so a tag
+means the same thing — and keeps the same colour — everywhere it's used). It
+is split out of `map-data.json`'s `facets` once per field added:
+
+```sh
+node -e "const d=require('./public/data/map-data.json');require('fs').writeFileSync('public/data/tags.json',JSON.stringify({facets:d.facets}));delete d.facets;require('fs').writeFileSync('public/data/map-data.json',JSON.stringify(d))"
+```
+
+`public/img/` is copied from `../ML-resources/img/` the same way.
+
+`questions.json` is 1.3 MB of real old-exam text, so it is fetched only when the
+first question is opened — never on first paint.
+
+The course PDFs themselves are not in either repo. Set a data folder under ⚙ to
+point the 📑 📄 📝 links at a local copy; with none set they render as plain text.
+
+## Layout
+
+- `src/mlmap/` — the feature: data model, store, the imperative map (`map.ts`),
+  Markdown/KaTeX, glossary, and the components. Its own stylesheet is
+  `src/mlmap/style.css`; its custom properties are prefixed `--mm-*` so they do
+  not collide with the shadcn tokens in `src/index.css`.
+- `src/api/` — the one data seam: the generated JSON's types and the fetch.
+- `src/components/ui/` — shadcn primitives, kept for the branches that merge next.
+- `src/App.tsx` — the shell. The feature owns `location.hash`, so the shell
+  stays on `BrowserRouter`.

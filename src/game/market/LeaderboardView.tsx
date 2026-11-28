@@ -1,4 +1,6 @@
 import { useRewards } from '../rewards.ts'
+import { Link } from 'react-router'
+import { QUIZ_PATHS } from '../quizRoute.ts'
 import Leaderboard from './Leaderboard.tsx'
 import { useMarket } from './marketState.ts'
 import '../LectureGame.css'
@@ -24,9 +26,9 @@ export default function LeaderboardView() {
         departments={Object.keys(market.departments).length}
         mascot={rewards.active}
       />
-      <a className="btn btn-secondary" href="#market">
+      <Link className="btn btn-secondary" to={QUIZ_PATHS.market}>
         Go to your supermarket
-      </a>
+      </Link>
     </section>
   )
 }

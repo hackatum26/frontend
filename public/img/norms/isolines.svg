@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 190" width="360" height="190" role="img" aria-label="Isolines of the L1, L2 and Mahalanobis distance"><style>
+.s0{--c:#2f6fd6}.s1{--c:#d9822b}.s2{--c:#1f8a5b}.s3{--c:#c23b8a}
+.ax{stroke:#a3a39c;stroke-width:1;fill:none}.grid{stroke:#e6e6e0;stroke-width:1}
+.t{font:11px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#6b6b66}
+.lg,.nt{font:11px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#1d1d1b}
+.nt{font-weight:600;font-size:12px}
+.line{fill:none;stroke:var(--c);stroke-width:2}.area{stroke:none;fill:var(--c);fill-opacity:.12}
+.stem{stroke:var(--c);stroke-width:2}.dot{fill:var(--c)}
+.node{fill:#ffffff;stroke:#a3a39c}.nd{fill:#e8f0fc;stroke:#2f6fd6}.nc{fill:#f1eafb;stroke:#7b45c9}
+.e{stroke:#b26b00;stroke-width:1.4;fill:none}.ah{fill:#b26b00}
+.hd{font:600 10.5px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#6b6b66;letter-spacing:.06em}
+@media (prefers-color-scheme:dark){
+.s0{--c:#7ea8f2}.s1{--c:#eba45c}.s2{--c:#5fc795}.s3{--c:#e77fbd}
+.ax{stroke:#6a6a64}.grid{stroke:#2e2e2b}.t,.hd{fill:#a0a09a}.lg,.nt{fill:#ececE8}
+.node{fill:#1f1f1d;stroke:#6a6a64}.nd{fill:#1c2a42;stroke:#7ea8f2}.nc{fill:#2c2140;stroke:#b592ec}
+.e{stroke:#e6a446}.ah{fill:#e6a446}}
+</style><line class="grid" x1="8" y1="98" x2="116" y2="98"/><line class="grid" x1="62" y1="44" x2="62" y2="152"/><polygon class="line s0" stroke-opacity="0.45" points="75,98 62,85 49,98 62,111"/><polygon class="line s0" stroke-opacity="0.7" points="88,98 62,72 36,98 62,124"/><polygon class="line s0" stroke-opacity="1" points="101,98 62,59 23,98 62,137"/><circle class="dot s0" cx="62" cy="98" r="2.2"/><text class="lg" x="62" y="24" text-anchor="middle">L1 (Manhattan)</text><line class="grid" x1="126" y1="98" x2="234" y2="98"/><line class="grid" x1="180" y1="44" x2="180" y2="152"/><circle class="line s1" stroke-opacity="0.45" cx="180" cy="98" r="13"/><circle class="line s1" stroke-opacity="0.7" cx="180" cy="98" r="26"/><circle class="line s1" stroke-opacity="1" cx="180" cy="98" r="39"/><circle class="dot s1" cx="180" cy="98" r="2.2"/><text class="lg" x="180" y="24" text-anchor="middle">L2 (Euclidean)</text><line class="grid" x1="244" y1="98" x2="352" y2="98"/><line class="grid" x1="298" y1="44" x2="298" y2="152"/><ellipse class="line s2" stroke-opacity="0.45" cx="298" cy="98" rx="16.0" ry="7.0" transform="rotate(-40.3 298 98)"/><ellipse class="line s2" stroke-opacity="0.7" cx="298" cy="98" rx="31.9" ry="14.0" transform="rotate(-40.3 298 98)"/><ellipse class="line s2" stroke-opacity="1" cx="298" cy="98" rx="47.9" ry="21.1" transform="rotate(-40.3 298 98)"/><circle class="dot s2" cx="298" cy="98" r="2.2"/><text class="lg" x="298" y="24" text-anchor="middle">Mahalanobis</text><text class="t" x="180" y="182" text-anchor="middle">isolines at distance 0.5, 1, 1.5 from the centre (dot)</text></svg>

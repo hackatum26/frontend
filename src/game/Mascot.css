@@ -1,133 +1,339 @@
-.mascot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+/* Scoped to the Quiz tab (see QuizApp.css): every rule only applies inside .quiz-app. */
 
-.mascot-photo {
-  flex-shrink: 0;
-  overflow: hidden;
-  border: 3px solid var(--border);
-  border-radius: 16px;
-  background: var(--card-bg, var(--bg));
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+.quiz-app {
+  .mascot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
 
-  img {
+  .mascot-photo {
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 3px solid var(--border);
+    border-radius: 16px;
+    background: var(--card-bg, var(--bg));
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .mascot-art {
+    flex-shrink: 0;
+  }
+
+  .mascot-idle .mascot-art {
+    animation: m-bob 3s ease-in-out infinite;
+  }
+  .mascot-happy .mascot-art {
+    animation: m-jump 0.6s ease-out 2;
+  }
+  .mascot-sad .mascot-art {
+    animation: m-shake 0.5s ease-in-out;
+  }
+  .mascot-happy .mascot-photo {
+    border-color: var(--good-strong, #58cc02);
+  }
+  .mascot-sad .mascot-photo {
+    border-color: var(--bad-strong, #ff4b4b);
+  }
+
+  /* ---------- Fenn the fox ---------- */
+
+  .fox {
     display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    overflow: visible;
+  }
+  .fox-shadow {
+    fill: #000;
+    opacity: 0.12;
+  }
+  .fox-fur {
+    fill: #f2843a;
+  }
+  .fox-fur-light {
+    fill: #f7a35c;
+  }
+  .fox-ear-inner {
+    fill: #ffd9b8;
+  }
+  .fox-white {
+    fill: #fff6ec;
+  }
+  .fox-dark,
+  .fox-eye,
+  .fox-mouth {
+    fill: #2a1a14;
+  }
+  .fox-glint {
+    fill: #fff;
+  }
+  .fox-tongue {
+    fill: #ff7a8a;
+  }
+  .fox-blush {
+    fill: #ff9aa8;
+    opacity: 0.7;
+  }
+  .fox-line {
+    fill: none;
+    stroke: #2a1a14;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    &.thin {
+      stroke-width: 2.2;
+    }
+  }
+  .fox-tear {
+    fill: #60a5fa;
+    animation: m-tear 1.6s ease-in infinite;
+  }
+
+  .fox-ear {
+    transition: transform 0.3s ease-out;
+  }
+  .fox-ear-left {
+    transform-origin: 34px 38px;
+  }
+  .fox-ear-right {
+    transform-origin: 66px 38px;
+  }
+  .mascot-sad .fox-ear-left {
+    transform: rotate(-38deg) translate(-2px, 6px);
+  }
+  .mascot-sad .fox-ear-right {
+    transform: rotate(38deg) translate(2px, 6px);
+  }
+  .mascot-happy .fox-ear-left {
+    animation: fox-wiggle-left 0.4s ease-in-out 3;
+  }
+  .mascot-happy .fox-ear-right {
+    animation: fox-wiggle-right 0.4s ease-in-out 3;
+  }
+  .fox-eyes-blink {
+    transform-origin: 50px 53px;
+    animation: m-blink 4s infinite;
+  }
+
+  .mascot-bubble {
+    position: relative;
+    margin: 0;
+    padding: 10px 14px;
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    background: var(--card-bg, var(--bg));
+    color: var(--text-h);
+    font-weight: 700;
+    font-size: 16px;
+    line-height: 1.35;
+    animation: m-bubble 0.3s ease-out;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -9px;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      background: inherit;
+      border-left: 2px solid var(--border);
+      border-bottom: 2px solid var(--border);
+      transform: translateY(-50%) rotate(45deg);
+    }
+  }
+
+  .mascot-happy .mascot-bubble {
+    border-color: var(--good-strong, #58cc02);
+    &::before {
+      border-color: var(--good-strong, #58cc02);
+    }
+  }
+  .mascot-sad .mascot-bubble {
+    border-color: var(--bad-strong, #ff4b4b);
+    &::before {
+      border-color: var(--bad-strong, #ff4b4b);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mascot-art,
+    .mascot-art *,
+    .mascot-bubble {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  /* ---------- Shared parts of the drawn mascots (Face.tsx) ---------- */
+
+  .drawn {
+    display: block;
+    overflow: visible;
+  }
+  .m-shadow {
+    fill: #000;
+    opacity: 0.12;
+  }
+  .m-face {
+    fill: #2a1a14;
+  }
+  .m-stroke {
+    fill: none;
+    stroke: #2a1a14;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    &.thin {
+      stroke-width: 2.2;
+    }
+  }
+  .m-glint {
+    fill: #fff;
+  }
+  .m-blush {
+    fill: #ff8fa3;
+    opacity: 0.6;
+  }
+  .m-tongue {
+    fill: #ff7a8a;
+  }
+  .m-tear {
+    fill: #60a5fa;
+    animation: m-tear 1.6s ease-in infinite;
+  }
+  .m-blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: m-blink 4s infinite;
+  }
+
+  /* Ears, leaves and gills: droop when sad, wiggle when happy */
+  .m-part-left,
+  .m-part-right,
+  .sprout-top {
+    transition: transform 0.3s ease-out;
+  }
+  .mascot-sad .m-part-left {
+    transform: rotate(-32deg);
+  }
+  .mascot-sad .m-part-right {
+    transform: rotate(32deg);
+  }
+  .mascot-sad .sprout-top {
+    transform: rotate(-20deg);
+  }
+  .mascot-happy .m-part-left {
+    animation: fox-wiggle-left 0.4s ease-in-out 3;
+  }
+  .mascot-happy .m-part-right {
+    animation: fox-wiggle-right 0.4s ease-in-out 3;
+  }
+
+  /* ---------- Miso the cat ---------- */
+
+  .cat-fur {
+    fill: #9aa5b1;
+  }
+  .cat-inner {
+    fill: #f7c1cf;
+  }
+  .cat-stripe {
+    fill: none;
+    stroke: #6b7785;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .cat-muzzle {
+    fill: #f4f1ec;
+  }
+  .cat-nose {
+    fill: #f28ba8;
+  }
+  .cat-whisker {
+    fill: none;
+    stroke: #4b5563;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    opacity: 0.7;
+  }
+
+  /* ---------- Sprout the plant ---------- */
+
+  .sprout-stem {
+    fill: none;
+    stroke: #4a9a4a;
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .sprout-leaf {
+    fill: #5cb85c;
+    &.light {
+      fill: #7fd07f;
+    }
+  }
+  .sprout-vein {
+    fill: none;
+    stroke: #3f8f3f;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .sprout-pot {
+    fill: #d9774b;
+  }
+  .sprout-rim {
+    fill: #c4622f;
+  }
+  .sprout-flower circle {
+    fill: #ffd1dc;
+  }
+  .sprout-flower .sprout-flower-center {
+    fill: #ffc800;
+  }
+  .sprout-flower {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: m-bloom 0.5s ease-out;
+  }
+
+  /* ---------- Lumi the axolotl ---------- */
+
+  .axo-skin {
+    fill: #f7a8c4;
+  }
+  .axo-belly {
+    fill: #fcd3e1;
+  }
+  .axo-spot {
+    fill: #e88bb0;
+  }
+  .axo-gill {
+    fill: none;
+    stroke: #e2669a;
+    stroke-width: 6;
+    stroke-linecap: round;
   }
 }
 
-.mascot-art {
-  flex-shrink: 0;
-}
-
-.mascot-idle .mascot-art {
-  animation: m-bob 3s ease-in-out infinite;
-}
-.mascot-happy .mascot-art {
-  animation: m-jump 0.6s ease-out 2;
-}
-.mascot-sad .mascot-art {
-  animation: m-shake 0.5s ease-in-out;
-}
-.mascot-happy .mascot-photo {
-  border-color: var(--good-strong, #58cc02);
-}
-.mascot-sad .mascot-photo {
-  border-color: var(--bad-strong, #ff4b4b);
-}
-
-/* ---------- Fenn the fox ---------- */
-
-.fox {
-  display: block;
-  overflow: visible;
-}
-.fox-shadow {
-  fill: #000;
-  opacity: 0.12;
-}
-.fox-fur {
-  fill: #f2843a;
-}
-.fox-fur-light {
-  fill: #f7a35c;
-}
-.fox-ear-inner {
-  fill: #ffd9b8;
-}
-.fox-white {
-  fill: #fff6ec;
-}
-.fox-dark,
-.fox-eye,
-.fox-mouth {
-  fill: #2a1a14;
-}
-.fox-glint {
-  fill: #fff;
-}
-.fox-tongue {
-  fill: #ff7a8a;
-}
-.fox-blush {
-  fill: #ff9aa8;
-  opacity: 0.7;
-}
-.fox-line {
-  fill: none;
-  stroke: #2a1a14;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  &.thin {
-    stroke-width: 2.2;
-  }
-}
-.fox-tear {
-  fill: #60a5fa;
-  animation: m-tear 1.6s ease-in infinite;
-}
-
-.fox-ear {
-  transition: transform 0.3s ease-out;
-}
-.fox-ear-left {
-  transform-origin: 34px 38px;
-}
-.fox-ear-right {
-  transform-origin: 66px 38px;
-}
-.mascot-sad .fox-ear-left {
-  transform: rotate(-38deg) translate(-2px, 6px);
-}
-.mascot-sad .fox-ear-right {
-  transform: rotate(38deg) translate(2px, 6px);
-}
-.mascot-happy .fox-ear-left {
-  animation: fox-wiggle-left 0.4s ease-in-out 3;
-}
-.mascot-happy .fox-ear-right {
-  animation: fox-wiggle-right 0.4s ease-in-out 3;
-}
-.fox-eyes-blink {
-  transform-origin: 50px 53px;
-  animation: m-blink 4s infinite;
-}
+/* Animations stay global: @keyframes can't be nested. */
 
 @keyframes fox-wiggle-left {
   50% {
     transform: rotate(-12deg);
   }
 }
+
 @keyframes fox-wiggle-right {
   50% {
     transform: rotate(12deg);
   }
 }
+
 @keyframes m-blink {
   0%,
   92%,
@@ -138,50 +344,11 @@
     transform: scaleY(0.1);
   }
 }
+
 @keyframes m-tear {
   to {
     transform: translateY(12px);
     opacity: 0;
-  }
-}
-
-.mascot-bubble {
-  position: relative;
-  margin: 0;
-  padding: 10px 14px;
-  border: 2px solid var(--border);
-  border-radius: 14px;
-  background: var(--card-bg, var(--bg));
-  color: var(--text-h);
-  font-weight: 700;
-  font-size: 16px;
-  line-height: 1.35;
-  animation: m-bubble 0.3s ease-out;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: -9px;
-    top: 50%;
-    width: 14px;
-    height: 14px;
-    background: inherit;
-    border-left: 2px solid var(--border);
-    border-bottom: 2px solid var(--border);
-    transform: translateY(-50%) rotate(45deg);
-  }
-}
-
-.mascot-happy .mascot-bubble {
-  border-color: var(--good-strong, #58cc02);
-  &::before {
-    border-color: var(--good-strong, #58cc02);
-  }
-}
-.mascot-sad .mascot-bubble {
-  border-color: var(--bad-strong, #ff4b4b);
-  &::before {
-    border-color: var(--bad-strong, #ff4b4b);
   }
 }
 
@@ -190,6 +357,7 @@
     transform: translateY(-3px);
   }
 }
+
 @keyframes m-jump {
   30% {
     transform: translateY(-12px) rotate(-3deg);
@@ -198,6 +366,7 @@
     transform: translateY(0) rotate(2deg);
   }
 }
+
 @keyframes m-shake {
   0% {
     transform: scale(0.6);
@@ -214,169 +383,12 @@
     transform: rotate(-2deg);
   }
 }
+
 @keyframes m-bubble {
   from {
     opacity: 0;
     transform: translateX(-6px);
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mascot-art,
-  .mascot-art *,
-  .mascot-bubble {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* ---------- Shared parts of the drawn mascots (Face.tsx) ---------- */
-
-.drawn {
-  display: block;
-  overflow: visible;
-}
-.m-shadow {
-  fill: #000;
-  opacity: 0.12;
-}
-.m-face {
-  fill: #2a1a14;
-}
-.m-stroke {
-  fill: none;
-  stroke: #2a1a14;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  &.thin {
-    stroke-width: 2.2;
-  }
-}
-.m-glint {
-  fill: #fff;
-}
-.m-blush {
-  fill: #ff8fa3;
-  opacity: 0.6;
-}
-.m-tongue {
-  fill: #ff7a8a;
-}
-.m-tear {
-  fill: #60a5fa;
-  animation: m-tear 1.6s ease-in infinite;
-}
-.m-blink {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: m-blink 4s infinite;
-}
-
-/* Ears, leaves and gills: droop when sad, wiggle when happy */
-.m-part-left,
-.m-part-right,
-.sprout-top {
-  transition: transform 0.3s ease-out;
-}
-.mascot-sad .m-part-left {
-  transform: rotate(-32deg);
-}
-.mascot-sad .m-part-right {
-  transform: rotate(32deg);
-}
-.mascot-sad .sprout-top {
-  transform: rotate(-20deg);
-}
-.mascot-happy .m-part-left {
-  animation: fox-wiggle-left 0.4s ease-in-out 3;
-}
-.mascot-happy .m-part-right {
-  animation: fox-wiggle-right 0.4s ease-in-out 3;
-}
-
-/* ---------- Miso the cat ---------- */
-
-.cat-fur {
-  fill: #9aa5b1;
-}
-.cat-inner {
-  fill: #f7c1cf;
-}
-.cat-stripe {
-  fill: none;
-  stroke: #6b7785;
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-.cat-muzzle {
-  fill: #f4f1ec;
-}
-.cat-nose {
-  fill: #f28ba8;
-}
-.cat-whisker {
-  fill: none;
-  stroke: #4b5563;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-  opacity: 0.7;
-}
-
-/* ---------- Sprout the plant ---------- */
-
-.sprout-stem {
-  fill: none;
-  stroke: #4a9a4a;
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.sprout-leaf {
-  fill: #5cb85c;
-  &.light {
-    fill: #7fd07f;
-  }
-}
-.sprout-vein {
-  fill: none;
-  stroke: #3f8f3f;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-.sprout-pot {
-  fill: #d9774b;
-}
-.sprout-rim {
-  fill: #c4622f;
-}
-.sprout-flower circle {
-  fill: #ffd1dc;
-}
-.sprout-flower .sprout-flower-center {
-  fill: #ffc800;
-}
-.sprout-flower {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: m-bloom 0.5s ease-out;
-}
-
-/* ---------- Lumi the axolotl ---------- */
-
-.axo-skin {
-  fill: #f7a8c4;
-}
-.axo-belly {
-  fill: #fcd3e1;
-}
-.axo-spot {
-  fill: #e88bb0;
-}
-.axo-gill {
-  fill: none;
-  stroke: #e2669a;
-  stroke-width: 6;
-  stroke-linecap: round;
 }
 
 @keyframes m-bloom {

@@ -1,0 +1,57 @@
+// The lineage map. Layout, drawing, pan and zoom stay imperative in map.ts (fast, and React would not
+// simplify them); this component mounts the SVG and pushes the store's state into it.
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { usedBy, usedViaFamily } from "../data";
+import { filterResult } from "../filters";
+import { buildMap, fit, initMap, markFilter, markSearch, markSelection, paintTags, pauseMap } from "../map";
+import { searchResult } from "../search";
+import { useStore } from "../store";
+
+export function MapView() {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const vpRef = useRef<SVGGElement>(null);
+  const view = useStore((s) => s.view);
+  const selectedId = useStore((s) => s.selectedId);
+  const query = useStore((s) => s.query);
+  const filters = useStore((s) => s.filters);
+  const colorBy = useStore((s) => s.colorBy);
+  const filtersOpen = useStore((s) => s.filtersOpen);
+  const visible = view === "map";
+
+  // build once; layout effects run in order, so the map exists before the effects below
+  useLayoutEffect(() => {
+    buildMap(svgRef.current!, vpRef.current!);
+    return initMap();
+  }, []);
+  useLayoutEffect(() => {
+    // boxes that use this concept, directly or via their family
+    const linked = new Set([...(usedBy.get(selectedId) ?? []), ...(usedViaFamily.get(selectedId) ?? [])].map((b) => b.id));
+    markSelection(selectedId, linked);
+  }, [selectedId]);
+  useLayoutEffect(() => { markSearch(searchResult(query).boxes); }, [query]);
+  useLayoutEffect(() => { const r = filterResult(filters); markFilter(r.states, r.active); }, [filters]);
+  useLayoutEffect(() => { paintTags(colorBy === "family" ? null : colorBy); }, [colorBy]);
+  // the filter bar changes the map's height; the sim burns no frames while another view covers it
+  useLayoutEffect(() => { pauseMap(!visible); if (visible) fit(); }, [visible, filtersOpen]);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const onResize = () => { clearTimeout(timer); timer = window.setTimeout(() => { if (svgRef.current?.style.display !== "none") fit(); }, 120); };
+    window.addEventListener("resize", onResize);
+    return () => { window.removeEventListener("resize", onResize); clearTimeout(timer); };
+  }, []);
+
+  return (
+    <svg id="map" role="img" aria-label="Lineage of machine learning models" ref={svgRef} style={visible ? undefined : { display: "none" }}>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" className="arrow-head" />
+        </marker>
+        <marker id="arrow-dotted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" className="arrow-head-dotted" />
+        </marker>
+      </defs>
+      <g id="viewport" ref={vpRef} />
+    </svg>
+  );
+}

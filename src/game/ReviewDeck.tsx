@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { QUIZ_PATHS } from './quizRoute.ts'
 import { LECTURES, bloomIndex, cardsById, getLecture, type Card } from './questions.ts'
 import {
   REVIEW_DAYS,
@@ -125,7 +127,7 @@ export default function ReviewDeck() {
 
       <p className="repetition-note">
         🔁 Learning a card once isn’t enough. Every card you know comes back for a review. Due
-        cards are expired products in your <a href="#market">Market</a>.
+        cards are expired products in your <Link to={QUIZ_PATHS.market}>Market</Link>.
       </p>
 
       <div className="deck-actions">

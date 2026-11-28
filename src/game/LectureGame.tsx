@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { QUIZ_PATHS } from './quizRoute.ts'
 import {
   BLOOM_LEVELS,
   LECTURES,
@@ -225,7 +227,7 @@ function Intro({ state, lectureId, levels, onLevelsChange, onStart, onResume, ac
         </div>
       )}
 
-      <fieldset className="lectures">
+      <fieldset className="lecture-picker">
         <legend>Choose a lecture</legend>
         <div className="lecture-grid">
           {LECTURES.map((l) => {
@@ -307,7 +309,7 @@ function Intro({ state, lectureId, levels, onLevelsChange, onStart, onResume, ac
         </li>
         <li>
           🪙 Spend your points on new mascots in the{' '}
-          <a href="#mascots">Mascots</a> tab
+          <Link to={QUIZ_PATHS.mascots}>Mascots</Link> tab
         </li>
         <li>💥 A wrong answer or a timeout resets your streak</li>
         <li>🔁 Missed cards come back later and land in “My Cards”</li>
@@ -576,9 +578,9 @@ function Summary({ state, onNewLesson }: { state: GameState; onNewLesson: () => 
               <li key={c.id}>{c.prompt}</li>
             ))}
           </ul>
-          <a className="btn btn-secondary" href="#cards">
+          <Link className="btn btn-secondary" to={QUIZ_PATHS.cards}>
             Practice them in My Cards
-          </a>
+          </Link>
         </div>
       )}
 
