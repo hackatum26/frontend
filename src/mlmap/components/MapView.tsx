@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { RELATED, usedBy, usedViaFamily } from "../data";
 import { filterResult } from "../filters";
-import { buildMap, fit, initMap, markFilter, markSearch, markSelection, pauseMap } from "../map";
+import { buildMap, centerView, fit, initMap, markFilter, markSearch, markSelection, pauseMap, zoomBy } from "../map";
 import { searchResult } from "../search";
 import { useStore } from "../store";
 
@@ -35,7 +35,15 @@ export function MapView() {
   useLayoutEffect(() => { markSearch(searchResult(query).boxes); }, [query]);
   useLayoutEffect(() => { const r = filterResult(filters); markFilter(r.states, r.active); }, [filters]);
   // the explorer changes the map's width; the sim burns no frames while another view covers it
-  useLayoutEffect(() => { pauseMap(!visible); if (visible) fit(); }, [visible, filtersOpen]);
+  const zoomedIn = useRef(false);
+  useLayoutEffect(() => {
+    pauseMap(!visible);
+    if (!visible) return;
+    fit();
+    // start zoomed in, as if "+" were pressed twice after the first fit, then re-centre on the
+    // layout that zoom opened up (more levels show, so the content is no longer centred)
+    if (!zoomedIn.current) { zoomedIn.current = true; zoomBy(1.25); zoomBy(1.25); centerView(); }
+  }, [visible, filtersOpen]);
 
   useEffect(() => {
     let timer: number | undefined;

@@ -22,7 +22,8 @@ const FONT = '550 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Robo
 /** Box scale per depth, clamped at the last entry: the field root and the top-level topics read when
  *  zoomed out, and even the deepest, most numerous level is a clear 15% above the old fixed size. */
 const DEPTH_SCALE = [2.6, 2.2, 1.8, 1.4, 1.15];
-const scaleOf = (depth: number): number => DEPTH_SCALE[Math.min(depth, DEPTH_SCALE.length - 1)]!;
+const NODE_SCALE = 1.4;      // global size multiplier applied on top of the per-depth scale
+const scaleOf = (depth: number): number => DEPTH_SCALE[Math.min(depth, DEPTH_SCALE.length - 1)]! * NODE_SCALE;
 
 // ───────── forces ─────────
 const GAP = 16;              // base free space kept between two boxes in a row …
@@ -38,7 +39,7 @@ const ROW_GAP = 64;          // free space kept between two rows (y is pinned, n
 // shows, they split back out into a row of their own, each with its own column block underneath.
 const STACK_COMPACT = 3, STACK_SPLIT = 4, SPLIT_LEVEL = 4;
 let STACK_FROM = STACK_COMPACT;
-const STACK_GAP = 10;        // vertical gap between stacked boxes
+const STACK_GAP = 26;        // vertical gap between stacked boxes; clears the "+N" pill that hangs off a box's bottom edge
 const STACK_INDENT = 26;     // indentation per level in a stacked list
 const STACK_TRUNK = 10;      // x offset of the trunk line a column's items hang off
 const COL_MAX_H = 760;       // a column takes more lists until it would pass this height
@@ -543,7 +544,7 @@ function paintMore(): void {
     if (!g.vis) continue;
     const n = g.node.children.filter((c) => !G(c).vis).length;
     if (!n) continue;
-    const s = g.s, h = 15 * s, w = (n > 9 ? 25 : 20) * s;
+    const s = g.s, h = 21 * s, w = (n > 9 ? 35 : 28) * s;
     const cx = g.w - w / 2 - 6 * s, cy = g.h;
     svgEl("rect", { class: "more-pill", x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: h / 2, ry: h / 2 }, bar);
     svgEl("text", { class: "more-text", x: cx, y: cy, "text-anchor": "middle", "dominant-baseline": "central" }, bar)
@@ -776,6 +777,16 @@ export function fit(): void {
     setLevel(LEVELS[i + Math.sign(wi - i)]!);
   }
   updateLOD(); // reconcile the live (hysteretic) LOD state with wherever this settled
+}
+
+/** Centre the visible boxes on screen at the current zoom, without changing k (so the level stays put). */
+export function centerView(): void {
+  if (!vp) return;
+  const { w, h } = svgSize();
+  if (!w || !h) return;
+  view.x = w / 2 - (bounds.x + bounds.w / 2) * view.k;
+  view.y = h / 2 - (bounds.y + bounds.h / 2) * view.k;
+  renderView();
 }
 
 function zoomAt(px: number, py: number, factor: number): void {
