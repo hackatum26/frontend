@@ -1,17 +1,56 @@
-// The upload view: a Professor picks a Course, names the lecture, and drops its Sources in.
-// Interface only — nothing is sent anywhere and nothing reaches the store.
+// The upload view: a Professor picks a Course, chooses what kind of material it is
+// (slides, exercises or reading material) and drops the PDFs in.
+// "Ingest" is mocked (src/api/mock.ts): nothing leaves the browser. Uploading a PDF for the split-off
+// course (DBS) makes that course appear in the map and the lectures.
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import { HIDDEN_COURSE, HIDDEN_COURSE_TITLE, HIDDEN_ROOT, isHiddenCourseUnlocked, mockUpload, resetMockUploads } from "@/api/mock";
+import { invalidateMapData } from "@/api/client";
 import type { Course } from "@/api/types";
-import { COURSES } from "../data";
+import { UPLOAD_COURSES } from "../data";
+import { saveSettings } from "../settings";
 import { useStore } from "../store";
 
-const FIELDS = [
-  { id: "slides", label: "Slides", hint: "The lecture's slide deck (PDF)." },
-  { id: "exercises", label: "Exercises", hint: "Problem sheets and their solutions." },
-  { id: "extra", label: "Additional material", hint: "Lecture notes, notebooks, anything else." },
+/** The kinds of material, as the pipeline's queue folders name them (queue/{course}/{kind}/…). */
+const TYPES = [
+  { id: "lecture", label: "Slides", hint: "The lecture's slide deck. The lecture number comes from the file name (2.1_kNN.pdf → 2.1)." },
+  { id: "exercise", label: "Exercises", hint: "Problem sheets; a solution is paired by name (sheet.pdf + sheet_solution.pdf)." },
+  { id: "reading", label: "Reading material", hint: "Lecture notes, papers and other reading." },
 ] as const;
 
-const slugify = (s: string): string => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** Reloads the app with the newly uploaded course, opened in a view. The data is loaded once at start. */
+function reloadInto(view: "map" | "lectures") {
+  saveSettings({ view, lecTab: view === "lectures" ? HIDDEN_COURSE : "all" });
+  invalidateMapData();
+  window.location.hash = view === "map" ? HIDDEN_ROOT : "";
+  window.location.reload();
+}
+
+function resetDemo() {
+  resetMockUploads();
+  invalidateMapData();
+  saveSettings({ view: "upload", lecTab: "all" });
+  window.location.hash = "";
+  window.location.reload();
+}
+
+type TypeId = (typeof TYPES)[number]["id"];
+
+type FileState =
+  | { state: "waiting" }
+  | { state: "uploading" }
+  | { state: "done" }
+  | { state: "error"; message: string };
+
+interface PickedFile {
+  key: string;
+  file: File;
+  status: FileState;
+}
+
+/** The API only accepts PDFs, so other files are rejected before anything is sent. */
+const isPdf = (f: File): boolean => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+
+let nextKey = 0;
 
 export function Upload() {
   const view = useStore((s) => s.view);
@@ -19,9 +58,19 @@ export function Upload() {
   const [course, setCourse] = useState("");
   const [title, setTitle] = useState("");
   const [open, setOpen] = useState(false);
+  const [type, setType] = useState<TypeId>("lecture");
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [summary, setSummary] = useState<{ ok: number; failed: number } | null>(null);
+  /** The upload just made the split-off course appear. */
+  const [unlocked, setUnlocked] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const courses = [...COURSES, ...extraCourses];
+  // Software Engineering is the fake upload's lecture: always selectable, even though the data has no such course yet.
+  const hiddenCourse = UPLOAD_COURSES.find((c) => c.id === HIDDEN_COURSE) ?? { id: HIDDEN_COURSE, title: HIDDEN_COURSE_TITLE };
+  const uploadCourses = UPLOAD_COURSES.some((c) => c.id === HIDDEN_COURSE) ? UPLOAD_COURSES : [...UPLOAD_COURSES, hiddenCourse];
+  const courses = [...uploadCourses, ...extraCourses];
+  const typeInfo = TYPES.find((t) => t.id === type)!;
 
   useEffect(() => {
     if (!open) return;
@@ -35,15 +84,67 @@ export function Upload() {
   const addCourse = () => {
     const name = nameRef.current?.value.trim();
     if (!name) return;
-    const taken = new Set(courses.map((c) => c.id));
-    const base = slugify(name) || "course";
-    let id = base, n = 2;
-    while (taken.has(id)) id = `${base}-${n++}`;
-    setExtraCourses([...extraCourses, { id, title: name }]);
-    setCourse(id);
+    // An added course keeps its name exactly as typed: it is sent as the lecture_id,
+    // and the backend compares it character by character (e.g. "Grundlagen: Datenbanken").
+    const existing = courses.find((c) => c.id === name || c.title === name);
+    if (!existing) setExtraCourses([...extraCourses, { id: name, title: name }]);
+    setCourse(existing?.id ?? name);
     if (nameRef.current) nameRef.current.value = "";
     setOpen(false);
   };
+
+  const addFiles = (picked: File[]) => {
+    const pdfs = picked.filter(isPdf).map((file): PickedFile => ({ key: `f${nextKey++}`, file, status: { state: "waiting" } }));
+    setFiles((prev) => [...prev, ...pdfs]);
+    setSummary(null);
+    return picked.length - pdfs.length; // number of rejected (non-PDF) files
+  };
+
+  const removeFile = (key: string) => setFiles((prev) => prev.filter((f) => f.key !== key));
+
+  const setStatus = (key: string, status: FileState) =>
+    setFiles((prev) => prev.map((f) => (f.key === key ? { ...f, status } : f)));
+
+  /** Switching the kind of material starts a fresh upload: one kind per upload. */
+  const chooseType = (next: TypeId) => {
+    if (next === type || busy) return;
+    setType(next);
+    setFiles([]);
+    setSummary(null);
+  };
+
+  const pending = files.filter((p) => p.status.state !== "done");
+
+  /** Sends every file that isn't uploaded yet, one request per PDF, one after another. */
+  const ingest = async () => {
+    if (!course || pending.length === 0 || busy) return;
+    setBusy(true);
+    setSummary(null);
+    let ok = 0, failed = 0, newlyUnlocked = false;
+    const known = uploadCourses.map((c) => c.id);
+    for (const p of pending) {
+      setStatus(p.key, { state: "uploading" });
+      try {
+        const result = await mockUpload(course, type, p.file, known);
+        newlyUnlocked ||= result.unlocked;
+        setStatus(p.key, { state: "done" });
+        ok++;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Upload failed.";
+        setStatus(p.key, { state: "error", message });
+        failed++;
+      }
+    }
+    setSummary({ ok, failed });
+    if (newlyUnlocked) setUnlocked(true);
+    setBusy(false);
+  };
+
+  const hint = !course
+    ? "Choose a course first."
+    : pending.length === 0
+      ? "Add at least one PDF."
+      : `${pending.length} ${pending.length === 1 ? "PDF" : "PDFs"} ready to upload as ${typeInfo.label.toLowerCase()}.`;
 
   return (
     <div className="upload" hidden={view !== "upload"}>
@@ -51,7 +152,7 @@ export function Upload() {
       <label className="up-pick">
         Course
         <div className="up-row">
-          <select value={course} onChange={(e) => setCourse(e.target.value)}>
+          <select value={course} onChange={(e) => setCourse(e.target.value)} disabled={busy}>
             <option value="">Choose a course…</option>
             {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
@@ -73,39 +174,113 @@ export function Upload() {
             )}
           </div>
         </div>
+        {course && (
+          <small className="up-hint">
+            Course ID: <code className="up-id">{course}</code>
+          </small>
+        )}
       </label>
       <label className="up-pick">
         Lecture
         <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="1-introduction" />
         <small className="up-hint">The new lecture this material belongs to.</small>
       </label>
-      {FIELDS.map((f) => <Drop key={f.id} {...f} />)}
+
+      <fieldset className="up-type">
+        <legend>What are you uploading?</legend>
+        <div className="up-type-options" role="radiogroup" aria-label="Kind of material">
+          {TYPES.map((t) => (
+            <button key={t.id} type="button" role="radio" aria-checked={type === t.id}
+              className="up-type-option" disabled={busy && type !== t.id}
+              onClick={() => chooseType(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <small className="up-hint">
+          {typeInfo.hint} Switching the kind starts a new upload.
+        </small>
+      </fieldset>
+
+      <Drop label={typeInfo.label} files={files} disabled={busy} onAdd={addFiles} onRemove={removeFile} />
+
       <div className="up-actions">
-        <button className="btn btn-primary">Ingest</button>
+        <button type="button" className="btn btn-primary" disabled={!course || pending.length === 0 || busy} onClick={ingest}>
+          {busy ? "Uploading…" : "Ingest"}
+        </button>
+        <span className="up-hint" role="status">
+          {summary
+            ? summary.failed === 0
+              ? `✓ ${summary.ok} ${summary.ok === 1 ? "PDF" : "PDFs"} uploaded as ${typeInfo.label.toLowerCase()}.`
+              : `${summary.ok} uploaded, ${summary.failed} failed. Press Ingest to retry the failed ones.`
+            : hint}
+        </span>
       </div>
+
+      {unlocked && (
+        <div className="up-done" role="status">
+          <strong>🎉 {hiddenCourse.title} was processed and added to the wiki.</strong>
+          <span>Its lectures, summaries and concepts are now part of the map and the lecture view.</span>
+          <div className="up-done-actions">
+            <button type="button" className="btn btn-primary" onClick={() => reloadInto("map")}>Show in the map</button>
+          </div>
+        </div>
+      )}
+
+      {isHiddenCourseUnlocked() && !unlocked && (
+        <p className="up-reset">
+          {hiddenCourse.title} is already in the wiki.{" "}
+          <button type="button" className="link-btn" onClick={resetDemo}>Reset the demo (hide it again)</button>
+        </p>
+      )}
     </div>
   );
 }
 
-/** One drop zone. The <label> wrapping the file input is what opens the picker on click. */
-function Drop({ label, hint }: { label: string; hint: string }) {
-  const [names, setNames] = useState<string[]>([]);
+const STATUS_ICON: Record<FileState["state"], string> = { waiting: "", uploading: "⏳", done: "✓", error: "✗" };
+
+interface DropProps {
+  label: string;
+  files: PickedFile[];
+  disabled: boolean;
+  /** Returns how many of the files were rejected because they aren't PDFs. */
+  onAdd: (files: File[]) => number;
+  onRemove: (key: string) => void;
+}
+
+/** The drop zone. The <label> wrapping the file input is what opens the picker on click. */
+function Drop({ label, files, disabled, onAdd, onRemove }: DropProps) {
   const [over, setOver] = useState(false);
+  const [rejected, setRejected] = useState(0);
   const stop = (e: DragEvent) => { e.preventDefault(); e.stopPropagation(); };
+  const add = (picked: File[]) => setRejected(onAdd(picked));
 
   return (
     <section className="up-field">
-      <h3>{label}</h3>
       <label className={`up-drop${over ? " over" : ""}`}
-        onDragOver={(e) => { stop(e); setOver(true); }}
+        onDragOver={(e) => { stop(e); if (!disabled) setOver(true); }}
         onDragLeave={() => setOver(false)}
-        onDrop={(e) => { stop(e); setOver(false); setNames([...e.dataTransfer.files].map((f) => f.name)); }}>
-        <input type="file" multiple onChange={(e) => setNames([...(e.target.files ?? [])].map((f) => f.name))} />
-        <span>Drop {label.toLowerCase()} here<small>or click to browse</small></span>
+        onDrop={(e) => { stop(e); setOver(false); if (!disabled) add([...e.dataTransfer.files]); }}>
+        <input type="file" multiple accept="application/pdf,.pdf" disabled={disabled}
+          onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
+        <span>Drop {label.toLowerCase()} here<small>or click to browse · PDF only</small></span>
       </label>
-      <small className="up-hint">{hint}</small>
-      <ul className="up-files" hidden={!names.length}>
-        {names.map((n) => <li key={n}>{n}</li>)}
+      {rejected > 0 && (
+        <small className="up-error">
+          {rejected} {rejected === 1 ? "file was" : "files were"} skipped: only PDF files can be uploaded.
+        </small>
+      )}
+      <ul className="up-files" hidden={!files.length}>
+        {files.map(({ key, file, status }) => (
+          <li key={key} className={`up-file is-${status.state}`} title={status.state === "error" ? status.message : undefined}>
+            {STATUS_ICON[status.state] && <span aria-hidden="true">{STATUS_ICON[status.state]} </span>}
+            {file.name}
+            {status.state === "error" && <span className="up-file-error"> · {status.message}</span>}
+            {(status.state === "waiting" || status.state === "error") && !disabled && (
+              <button type="button" className="up-remove" aria-label={`Remove ${file.name}`} onClick={() => onRemove(key)}>×</button>
+            )}
+          </li>
+        ))}
       </ul>
     </section>
   );
