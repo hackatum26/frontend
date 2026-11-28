@@ -33,7 +33,11 @@ const ROW_GAP = 64;          // free space kept between two rows (y is pinned, n
 // vertical list, and those lists are packed into columns under the depth STACK_FROM-1 box that owns
 // them: the deep levels hold far too many boxes to sit side by side, and stacking keeps each leaf
 // cluster together and compact instead of smearing it across one enormous row.
-const STACK_FROM = 4;
+// While depth SPLIT_LEVEL is hidden, the top-level topics (Classical Methods, Neural Networks, …) are
+// themselves stacked into columns under their field, which keeps the overview compact. Once that depth
+// shows, they split back out into a row of their own, each with its own column block underneath.
+const STACK_COMPACT = 3, STACK_SPLIT = 4, SPLIT_LEVEL = 4;
+let STACK_FROM = STACK_COMPACT;
 const STACK_GAP = 10;        // vertical gap between stacked boxes
 const STACK_INDENT = 26;     // indentation per level in a stacked list
 const STACK_TRUNK = 10;      // x offset of the trunk line a column's items hang off
@@ -144,10 +148,8 @@ function measureAll(): void {
     g.pg = g.node.parent ? geo.get(byId.get(g.node.parent)!) ?? null : null;
     const fam = familyOf(g.node);
     g.fg = fam ? geo.get(fam) ?? null : null;
-    // depth STACK_FROM-1 branch ancestor — `all` is depth-ascending, so a deeper node's parent already has its
-    // own `bg` resolved by the time we get here
-    g.bg = g.depth < STACK_FROM ? null : g.depth === STACK_FROM ? g.pg : (g.pg?.bg ?? null);
   }
+  assignBranches();
 
 
   // row y: packed by the tallest box at each depth, plus ROW_GAP
@@ -159,6 +161,12 @@ function measureAll(): void {
 
   relPairs = RELATED.map((r) => [geo.get(byId.get(r.from)!), geo.get(byId.get(r.to)!)] as [Geo, Geo])
     .filter(([a, b]) => !!a && !!b);
+}
+
+/** Each box's depth STACK_FROM-1 branch ancestor; rerun when STACK_FROM changes. `all` is depth-ascending,
+ *  so a deeper node's parent already has its own `bg` resolved by the time we get here. */
+function assignBranches(): void {
+  for (const g of all) g.bg = g.depth < STACK_FROM ? null : g.depth === STACK_FROM ? g.pg : (g.pg?.bg ?? null);
 }
 
 /** Bottom-up sizing of every visible box, recomputed whenever the level of detail changes (a hidden
@@ -675,6 +683,12 @@ function setLevel(max: number, force = false): void {
   if (max === level && !force) return;
   const grew = max === Infinity || max > level;
   level = max;
+  const stackFrom = max >= SPLIT_LEVEL ? STACK_SPLIT : STACK_COMPACT;
+  if (stackFrom !== STACK_FROM) {
+    STACK_FROM = stackFrom;
+    assignBranches();
+    for (const g of all) if (g.depth < STACK_FROM) g.y = rowY[g.depth]!; // back onto its row
+  }
   visible = [];
   simNodes = [];
   rows = [];
@@ -716,13 +730,25 @@ export function fit(): void {
   if (!vp) return;
   const { w, h } = svgSize();
   if (!w || !h) return; // hidden
-  for (let pass = 0; pass <= LEVELS.length; pass++) {
-    view.k = Math.max(K_MIN, Math.min(w / bounds.w, h / bounds.h, 1.1));
+  const place = (maxK: number): void => {
+    view.k = Math.max(K_MIN, Math.min(w / bounds.w, h / bounds.h, 1.1, maxK));
     view.x = (w - bounds.w * view.k) / 2 - bounds.x * view.k;
     view.y = (h - bounds.h * view.k) / 2 - bounds.y * view.k;
     renderView();
+  };
+  const tried = new Set<number>();
+  for (let pass = 0; pass <= LEVELS.length; pass++) {
+    place(Infinity);
     const want = plainLevelFor(view.k);
     if (want === level) break;
+    // A level can be too wide for its own k while the one below fits with room for the next (the
+    // split at SPLIT_LEVEL does this): settle on the lower one, just below the zoom that would open more.
+    if (want < level && tried.has(want)) {
+      setLevel(want);
+      place(LOD_THRESHOLDS[want - ALWAYS]! * 0.98);
+      break;
+    }
+    tried.add(level);
     const i = LEVELS.indexOf(level), wi = LEVELS.indexOf(want);
     setLevel(LEVELS[i + Math.sign(wi - i)]!);
   }
