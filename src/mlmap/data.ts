@@ -1,9 +1,9 @@
 // The data model: boxes, their relations, course material and lectures, all derived once from MAP_DATA.
 import type {
-  Box, Course, CourseMaterial, Entry, Item, ItemEntry, KeyPointEntry, Lecture, QuestionItem, Questions, Topic, TopicEntry,
+  Box, Course, CourseMaterial, RawLecture, Entry, Item, ItemEntry, KeyPointEntry, Lecture, QuestionItem, Questions, Topic, TopicEntry,
 } from "@/api/types";
 import { getQuestions } from "@/api/client";
-import { HIDDEN_COURSE, HIDDEN_COURSE_TITLE, isHiddenCourseUnlocked } from "@/api/mock";
+import { HIDDEN_COURSE, HIDDEN_COURSE_TITLE } from "@/api/mock";
 import { pushTo, uniq } from "./util";
 
 const DATA = window.MAP_DATA;
@@ -27,13 +27,13 @@ export const COURSE_NAMES: Record<string, string> = Object.fromEntries(COURSES.m
 /** A course's own abbreviation, else its id upper-cased ("i2dl" → "I2DL"). */
 export const courseShort = (id: string): string => COURSES.find((c) => c.id === id)?.short ?? id.toUpperCase();
 /**
- * Courses shown in the lectures view although the data has no lectures for them yet.
- * Software Engineering only appears after its fake upload (src/api/mock.ts).
+ * Courses shown in the lectures view although the data has no lectures for them.
+ * Software Engineering comes first (right after "All courses") and gets mocked lectures (MOCK_LECTURES).
  */
 export const PLACEHOLDER_COURSES: Course[] = [
   { id: HIDDEN_COURSE, title: HIDDEN_COURSE_TITLE },
   { id: "hg", title: "Human Genomics" },
-].filter((c) => !COURSES.some((x) => x.id === c.id) && (c.id !== HIDDEN_COURSE || isHiddenCourseUnlocked()));
+].filter((c) => !COURSES.some((x) => x.id === c.id));
 const courseColorOf = new Map([...COURSES, ...PLACEHOLDER_COURSES].map((c, i) => [c.id, tone(i)]));
 export const courseColor = (id: string): string => courseColorOf.get(id) ?? "var(--mm-muted)";
 /** Every course an upload accepts, including ones without data yet. */
@@ -157,7 +157,25 @@ export const coverage = (n: Box): string[] =>
   COURSES.map((c) => c.id).filter((c) => n.courses[c] && courseItems(n.courses[c]).some((i) => i.t !== "pending"));
 
 // ───────── lectures ─────────
-export const LECTURES: Lecture[] = (DATA.lectures ?? []).map((l) => ({ ...l, key: `${l.course}/${l.no || "other"}` }));
+/** Mocked Software Engineering lectures for the lectures view (titles only, no material yet). */
+const MOCK_SE_TITLES = [
+  "Introduction to Software Engineering",
+  "Requirements Engineering",
+  "Software Development Lifecycle",
+  "Object-Oriented Design & SOLID",
+  "Design Patterns",
+  "Software Architecture",
+  "Version Control with Git",
+  "Testing",
+  "Agile & Scrum",
+  "CI/CD & DevOps",
+];
+const MOCK_LECTURES: RawLecture[] = (DATA.lectures ?? []).some((l) => l.course === HIDDEN_COURSE)
+  ? []
+  : MOCK_SE_TITLES.map((title, i) => ({
+      course: HIDDEN_COURSE, no: String(i + 1), title, file: null, boxes: [], links: [], sections: [], entries: [],
+    }));
+export const LECTURES: Lecture[] = [...(DATA.lectures ?? []), ...MOCK_LECTURES].map((l) => ({ ...l, key: `${l.course}/${l.no || "other"}` }));
 export const lecByKey = new Map(LECTURES.map((l) => [l.key, l]));
 
 /** "### " subsections of a section: [[title, text], …], the text before the first heading under "". Mirrors scripts/build.ts. */

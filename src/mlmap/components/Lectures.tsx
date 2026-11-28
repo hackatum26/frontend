@@ -5,6 +5,7 @@ import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseE
 import {
   COURSES, COURSE_NAMES, LECTURES, PLACEHOLDER_COURSES, box, byId, courseColor, courseShort, entryItem, entryText, entryTopic, lecByKey, lecQuestions, root,
 } from "../data";
+import { HIDDEN_COURSE } from "@/api/mock";
 import { filterResult } from "../filters";
 import { fileHref, inline, prose } from "../markdown";
 import { searchResult } from "../search";
@@ -103,8 +104,14 @@ export function Lectures() {
   const readerRef = useRef<HTMLElement>(null);
   const tocRef = useRef<HTMLOListElement>(null);
 
-  // Courses with lectures, plus the ones that get their material later (shown empty).
-  const courses = [...COURSES.filter((c) => LECTURES.some((l) => l.course === c.id)), ...PLACEHOLDER_COURSES];
+  // Software Engineering (mocked) right after "All courses", then the courses with lectures,
+  // then the ones that get their material later (shown empty).
+  const se = PLACEHOLDER_COURSES.filter((c) => c.id === HIDDEN_COURSE);
+  const courses = [
+    ...se,
+    ...COURSES.filter((c) => LECTURES.some((l) => l.course === c.id)),
+    ...PLACEHOLDER_COURSES.filter((c) => c.id !== HIDDEN_COURSE),
+  ];
   const all = tab === "all";
   const matches = searchResult(query).lectures;
   const { active, hit } = filterResult(filters);

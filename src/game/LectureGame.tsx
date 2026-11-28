@@ -189,6 +189,9 @@ interface IntroProps {
   act: Act
 }
 
+/** Mocked: the lecture carousel shows every lecture with at least this many questions. */
+const MOCK_MIN_QUESTIONS = 18
+
 function Intro({ state, lectureId, levels, onLevelsChange, onStart, onResume, act }: IntroProps) {
   const paused = state.phase === 'paused'
   const lecture = getLecture(lectureId)
@@ -286,7 +289,7 @@ function Intro({ state, lectureId, levels, onLevelsChange, onStart, onResume, ac
                   onClick={() => setCurrentLecture(l.id)}
                 >
                   <strong className="lecture-title">{l.title}</strong>
-                  <span className="level-count">{l.cards.length} questions</span>
+                  <span className="level-count">{Math.max(MOCK_MIN_QUESTIONS, l.cards.length)} questions</span>
                 </button>
               )
             })}
