@@ -13,14 +13,26 @@ import { Lectures } from "./Lectures";
 import { Upload } from "./Upload";
 import { MapView } from "./MapView";
 import { Legend, Topbar } from "./Toolbar";
+import { isHiddenCourseUnlocked, HIDDEN_ROOT } from "@/api/mock";
+import { invalidateMapData } from "@/api/client";
 
 export function MlMap() {
   const searchRef = useRef<HTMLInputElement>(null);
   const settingsRef = useRef<HTMLDialogElement>(null);
+  const view = useStore((s) => s.view);
   // The Quiz tab lies over the map; the map stays mounted (map.ts must not mount twice).
   const onQuiz = isQuizPath(useLocation().pathname);
 
   useEffect(() => { document.title = root.label; }, []);
+
+  useEffect(() => {
+    if (view === "upload" || !isHiddenCourseUnlocked()) return;
+    const hasHiddenCourse = window.MAP_DATA.nodes.some((n) => n.id === HIDDEN_ROOT);
+    if (!hasHiddenCourse) {
+      invalidateMapData();
+      window.location.reload();
+    }
+  }, [view]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -28,6 +28,8 @@ export const COURSE_NAMES: Record<string, string> = Object.fromEntries(COURSES.m
 export const courseShort = (id: string): string => COURSES.find((c) => c.id === id)?.short ?? id.toUpperCase();
 const courseColorOf = new Map(COURSES.map((c, i) => [c.id, tone(i)]));
 export const courseColor = (id: string): string => courseColorOf.get(id) ?? "var(--mm-muted)";
+/** Every course an upload accepts, including ones without data yet. */
+export const UPLOAD_COURSES = DATA.uploadCourses ?? COURSES;
 
 // ───────── tags ─────────
 /** The shared tag vocabulary (data/tags.json), falling back to a field's own embedded facets for older generated files. */

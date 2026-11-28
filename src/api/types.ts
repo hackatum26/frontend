@@ -75,6 +75,8 @@ export interface MapData {
   /** @deprecated The tag vocabulary now lives in `data/tags.json`; kept so older generated files still load. */
   facets?: Facet[];
   courses: Course[];
+  /** Every course id an upload accepts (can include courses that have no data yet). */
+  uploadCourses?: Course[];
   lectures: RawLecture[];
   starMinExams: number; // topics asked in at least this many old exams get a ⭐
   glossary?: GlossaryEntry[];
