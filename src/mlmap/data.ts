@@ -15,7 +15,6 @@ export const RELATED = DATA.related ?? [];
 /** A topic is starred when its questions come from at least this many different old exams. */
 export const STAR_MIN_EXAMS = DATA.starMinExams ?? 5;
 export const isStarred = (t: Topic): boolean => (t.exams ?? 0) >= STAR_MIN_EXAMS;
-export const STAR_LEGEND = `⭐ exam topic asked in ≥ ${STAR_MIN_EXAMS} old exams`;
 
 // ───────── palette ─────────
 const PALETTE = 9; // --t1 … --t9 in style.css
