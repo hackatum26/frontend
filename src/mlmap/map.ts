@@ -8,7 +8,7 @@
 //     cluster together instead of smeared across the canvas.
 // The level of detail decides which boxes take part, and hiding a level contracts the tree rather
 // than leaving holes where its boxes used to sit.
-import { COURSE_NAMES, RELATED, byId, coverage, facetValue, familyColor, familyOf, roots, treeNodes } from "./data";
+import { COURSE_NAMES, RELATED, byId, coverage, facetValue, familyColor, familyOf, hueShift, roots, treeNodes } from "./data";
 import { select } from "./store";
 import type { Box, FilterState } from "@/api/types";
 import { closest, svgEl } from "./util";
@@ -551,21 +551,29 @@ function paintMore(): void {
   }
 }
 
-/** Centre a box's label unless it is a leaf at this zoom level: a box with no currently-visible
- *  child reads like a list item and stays left-aligned, while anything with a visible child (down
- *  to the box that owns the deepest visible row) reads like a heading and centres. Recomputed on
- *  every level change, since "no visible child" depends on the level, not just on the data: a box
- *  that looks like a leaf because its children are hidden switches to centred the moment zooming
- *  in reveals them, and back when it collapses again. */
-function paintLabelAlign(): void {
+/** Style a box by whether it is a leaf at this zoom level — a box with no currently-visible child —
+ *  rather than by its place in the data, which is static and would leave the deepest, most crowded
+ *  row either centred/tinted forever or never: text centres and the branch's own hue tint kick in
+ *  once a box has a visible child (down to the box owning the deepest visible row, which stays
+ *  left-aligned and borrows its parent's colour instead of having its own); a leaf box otherwise
+ *  reads like a list item lifted straight out of its parent, not yet "its own" branch. Recomputed on
+ *  every level change: a box that looks like a leaf because its children are hidden switches the
+ *  moment zooming in reveals them, and back when it collapses again. */
+function paintBranchStyle(): void {
   for (const g of all) {
+    if (!g.vis) continue;
+    const expanded = g.node.children.some((c) => G(c).vis);
+
     const text = labelEls.get(g.node.id);
-    if (!text || !g.vis) continue;
-    const centered = g.node.children.some((c) => G(c).vis);
-    const x = centered ? g.w / 2 : PAD_X * g.s;
-    if (centered) text.setAttribute("text-anchor", "middle"); else text.removeAttribute("text-anchor");
-    text.setAttribute("x", `${x}`);
-    for (const t of text.querySelectorAll("tspan")) t.setAttribute("x", `${x}`);
+    if (text) {
+      const x = expanded ? g.w / 2 : PAD_X * g.s;
+      if (expanded) text.setAttribute("text-anchor", "middle"); else text.removeAttribute("text-anchor");
+      text.setAttribute("x", `${x}`);
+      for (const t of text.querySelectorAll("tspan")) t.setAttribute("x", `${x}`);
+    }
+
+    const shift = expanded ? hueShift(g.node) : g.pg ? hueShift(g.pg.node) : 0;
+    g.el?.style.setProperty("--hue-shift", `${shift}`);
   }
 }
 
@@ -574,7 +582,7 @@ function renderNodes(): void {
     const n = g.node, s = g.s;
     const cls = ["node", roots.includes(n) ? "is-root" : "", n.kind === "category" ? "category" : ""].filter(Boolean).join(" ");
     const el = svgEl("g", {
-      class: cls, style: `--g:${familyColor(n)};--s:${s}`,
+      class: cls, style: `--g:${familyColor(n)};--hue-shift:0;--s:${s}`,
       transform: `translate(${g.x - g.w / 2},${g.y - g.h / 2})`,
       tabindex: 0, role: "button", "aria-label": n.label, "data-id": n.id, "data-depth": g.depth,
     }, nodeLayer);
@@ -582,7 +590,7 @@ function renderNodes(): void {
     svgEl("rect", { class: "box", width: g.w, height: g.h, rx, ry: rx }, el);
     tagbars.set(n.id, svgEl("g", { class: "tagbar" }, el));
     moreEls.set(n.id, svgEl("g", { class: "more" }, el));
-    // x is a placeholder: paintLabelAlign sets the real x/text-anchor once vis is known for this
+    // x is a placeholder: paintBranchStyle sets the real x/text-anchor once vis is known for this
     // level (renderNodes runs before the first setLevel, with every node provisionally vis=true).
     const text = svgEl("text", { class: "label", x: PAD_X * s, y: (PAD_Y + LINE_H - 4) * s }, el);
     g.lines.forEach((line, i) => { svgEl("tspan", { x: PAD_X * s, dy: i ? LINE_H * s : 0 }, text).textContent = line; });
@@ -727,7 +735,7 @@ function setLevel(max: number, force = false): void {
   computeRelX();
   colParents = all.filter((g) => g.vis && g.depth === STACK_FROM - 1 && g.cols.length);
   paintMore();
-  paintLabelAlign();
+  paintBranchStyle();
   placeStacks();
   measureBounds();
   if (grew) { sim.alpha = Math.max(sim.alpha, 1); runTicks(RESETTLE_TICKS); }

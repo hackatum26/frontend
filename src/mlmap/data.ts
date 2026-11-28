@@ -108,6 +108,35 @@ export function familyColor(n: Box): string {
   return (f && familyColorOf.get(f.id)) ?? "var(--mm-muted)";
 }
 
+/** Degrees to rotate a box's family hue by, so sibling branches read as separate colours instead of
+ *  one flat family colour: each ancestor step from the family down to this box nudges the hue by
+ *  its index among ITS OWN siblings, by a fixed gap per neighbour. The nudge is the same size at
+ *  every depth — halving it per level (the obvious first approach) makes it vanish a few levels
+ *  down, so the deepest, most crowded rows end up back at one flat colour — and a soft cap
+ *  (tanh) keeps a long chain of always-first/always-last siblings from spinning past a recognisably
+ *  family-coloured range instead of cutting their contribution off. A child always builds on its
+ *  parent's own sum, so retinting is automatic: there is nothing to update when the tree changes,
+ *  the shift is just read off the live parent chain. */
+const SIBLING_STEP = 14;  // degrees between two adjacent siblings — the gap that has to stay visible
+const LEVEL_SPAN = 60;    // widest a single sibling group may span, so a big group can't lap the wheel
+const MAX_SHIFT = 50;     // soft cap on the total rotation, however deep or lopsided the branch
+export function hueShift(n: Box): number {
+  const f = familyOf(n);
+  if (!f || n === f) return 0;
+  let raw = 0;
+  for (const step of [...ancestors(n), n].filter((b) => b !== f && !roots.includes(b))) {
+    const parent = step.parent ? byId.get(step.parent)! : f;
+    const sibs = parent.children;
+    if (sibs.length < 2) continue;
+    // fixing the gap between neighbours (rather than the group's total width) is what keeps the
+    // separation legible: dividing a fixed span among many siblings shrinks the gap until a wide
+    // group reads as one flat colour again
+    const stepDeg = Math.min(SIBLING_STEP, LEVEL_SPAN / (sibs.length - 1));
+    raw += (sibs.indexOf(step) - (sibs.length - 1) / 2) * stepDeg;
+  }
+  return Math.round(MAX_SHIFT * Math.tanh(raw / MAX_SHIFT) * 10) / 10;
+}
+
 // ───────── tag usage ─────────
 /** "task:image" → number of tree boxes carrying that tag, so the selector can hide values this field doesn't use. */
 export const tagCount = new Map<string, number>();

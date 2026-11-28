@@ -190,7 +190,12 @@ svg:has(.node.selected) .edge-link:not(.active) { opacity: .12; }
 
 .node.is-root rect.box { fill: var(--root-bg); stroke: var(--root); }
 .node.is-concept rect.box { fill: var(--con-bg); stroke: var(--con); }
-.node:not(.is-root):not(.is-concept) rect.box { fill: color-mix(in srgb, var(--g) 12%, var(--surface)); stroke: var(--g); }
+.node:not(.is-root):not(.is-concept) rect.box {
+  /* the family colour, rotated per branch (see map.ts's hueShift) so sibling subtrees read apart */
+  --gt: hsl(from var(--g) calc(h + var(--hue-shift, 0)) s l);
+  fill: color-mix(in srgb, var(--gt) 12%, var(--surface));
+  stroke: var(--gt);
+}
 .node.linked rect.box { stroke-width: 3; stroke-dasharray: 5 3; }
 .node.category rect.box { stroke-width: 2; }
 
