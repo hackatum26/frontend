@@ -1,7 +1,7 @@
 // The lineage map. Layout, drawing, pan and zoom stay imperative in map.ts (fast, and React would not
 // simplify them); this component mounts the SVG and pushes the store's state into it.
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { usedBy, usedViaFamily } from "../data";
+import { RELATED, usedBy, usedViaFamily } from "../data";
 import { filterResult } from "../filters";
 import { buildMap, fit, initMap, markFilter, markSearch, markSelection, pauseMap } from "../map";
 import { searchResult } from "../search";
@@ -25,6 +25,11 @@ export function MapView() {
   useLayoutEffect(() => {
     // boxes that use this concept, directly or via their family
     const linked = new Set([...(usedBy.get(selectedId) ?? []), ...(usedViaFamily.get(selectedId) ?? [])].map((b) => b.id));
+    // … and the other end of every connection (solid / suggested) from or to it
+    for (const r of RELATED) {
+      if (!r.kind || r.kind === "internal") continue;
+      if (r.from === selectedId) linked.add(r.to); else if (r.to === selectedId) linked.add(r.from);
+    }
     markSelection(selectedId, linked);
   }, [selectedId]);
   useLayoutEffect(() => { markSearch(searchResult(query).boxes); }, [query]);
@@ -47,6 +52,9 @@ export function MapView() {
         </marker>
         <marker id="arrow-dotted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" className="arrow-head-dotted" />
+        </marker>
+        <marker id="arrow-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" />
         </marker>
       </defs>
       <g id="viewport" ref={vpRef} />

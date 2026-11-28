@@ -78,7 +78,7 @@ function BoxOverview({ n }: { n: Box }) {
   const related = RELATED.flatMap((r) => {
     const other = r.from === n.id ? r.to : r.to === n.id ? r.from : null;
     const o = other ? byId.get(other) : undefined;
-    return o ? [{ n: o, note: r.label }] : [];
+    return o ? [{ n: o, note: r.kind === "suggested" ? `suggested · ${r.label}` : r.label || undefined }] : [];
   });
   const crumbs = ancestors(n);
   const lecs = boxLectures.get(n.id) ?? [];

@@ -35,10 +35,15 @@ export interface RawBox {
   body: string;
   sections: Section[];
   courses: Record<string, CourseMaterial>;
+  /** Palette colour 1–9 (--t1 … --t9) for a top-level family, instead of the one its position gives. */
+  tone?: number;
 }
 export interface Box extends RawBox { children: Box[] }
 
-export interface Related { from: string; to: string; label?: string }
+/** solid: both lectures show the link · suggested: follows from both, neither teaches it (dashed) ·
+ *  internal: a short arrow inside one lecture's subtree. Without a kind: the old dotted "related". */
+export type RelatedKind = "solid" | "suggested" | "internal";
+export interface Related { from: string; to: string; label?: string; kind?: RelatedKind }
 export interface Facet { id: string; label: string; values: { id: string; label: string }[] }
 /** The tag vocabulary shared by every field, loaded from `data/tags.json`. A field's boxes carry value ids only. */
 export interface TagRegistry { facets: Facet[] }
