@@ -6,7 +6,7 @@
 // app frame (or use the buttons bottom right) to page on.
 import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  Activity, BookOpen, Check, FileUp, Gamepad2, Globe, Sparkles, Star, Store, Users, Wrench, Zap,
+  BookOpen, FileUp, Gamepad2, Globe, Sparkles, Star, Store, Zap,
 } from 'lucide-react'
 import './pitch.css'
 
@@ -25,7 +25,7 @@ interface LiveProps {
   load: boolean
 }
 
-/** The app in a browser-like frame. It runs at 1439×978 and is scaled to fit the slide. */
+/** The app in a browser-like frame. It fills the slide next to the text; the app runs at 1445×1067 and is scaled by 0.9. */
 function LiveApp({ src, load }: LiveProps) {
   const [key, setKey] = useState(0)
   return (
@@ -96,7 +96,10 @@ const SLIDES: Slide[] = [
       <div className="cover">
         <CoverNet />
         <div className="cover-copy">
-          <p className="eyebrow in">LECTURE GRAPH</p>
+          <div className="brand in">
+            <p>THE NEXUS</p>
+            <img src="/pitch/nexus-mascot.png" alt="" />
+          </div>
           <h1 className="in" style={i(1)}>Upload once.<br />Learn everything.</h1>
           <p className="lede in" style={i(2)}>The AI study companion that builds itself from your lectures.</p>
         </div>
@@ -109,12 +112,15 @@ const SLIDES: Slide[] = [
       '[0:05–0:30] Meet Lena. It’s 11 p.m., her exam is tomorrow, and she’s on slide 147 of 212. She has read these slides three times. She still can’t explain how one concept connects to what she learned in week two. That’s not a Lena problem. Re-reading feels like studying, but it’s passive, and passive learning doesn’t stick. Courses keep adding content; students drown in it, and engagement drops.',
     render: () => (
       <div className="split">
-        <div className="copy">
-          <p className="eyebrow in">THE PROBLEM</p>
-          <h2 className="in" style={i(1)}>Re-reading feels like studying. It isn’t.</h2>
-          <p className="lede in" style={i(2)}>Lena, 11 pm. Slide 147 of 212.</p>
+        <div className="copy copy-problem">
+          <p className="eyebrow eyebrow-lg in">THE PROBLEM</p>
+          <div className="problems">
+            <h2 className="in" style={i(1)}>Fragmented lecture content.</h2>
+            <h2 className="in" style={i(2)}>Disconnected knowledge.</h2>
+            <h2 className="in" style={i(3)}>Unmotivated, passive learning.</h2>
+          </div>
         </div>
-        <div className="stack fade-in" style={i(2)}>
+        <div className="stack stack-right fade-in" style={i(2)}>
           <div className="sheet sheet-back2" />
           <div className="sheet sheet-back1" />
           <div className="sheet sheet-front">
@@ -127,7 +133,7 @@ const SLIDES: Slide[] = [
             <div className="progress"><div /></div>
           </div>
           <p className="tag tag-dark pop" style={{ ...i(4), left: 760, top: 36 }}>11:04 pm</p>
-          <p className="tag tag-accent pop" style={{ ...i(5), left: 70, top: 600 }}>3rd time reading</p>
+          <p className="tag tag-accent pop" style={{ ...i(5), left: 80, top: 603 }}>3rd time reading</p>
         </div>
       </div>
     ),
@@ -138,9 +144,9 @@ const SLIDES: Slide[] = [
       '[0:30–1:00] Lecture Graph turns every lecture into an active study companion, automatically. Three things in one place. A knowledge map that shows how every concept connects. Structured summaries, linked like Wikipedia. And a quiz game that brings students back on their own. Lecturers upload the slides; everything else builds itself. Students stop re-reading and start understanding.',
     render: () => (
       <>
-        <p className="eyebrow in">THE SOLUTION</p>
-        <h2 className="wide in" style={i(1)}>Every lecture becomes a map, a wiki and a game.</h2>
-        <div className="trio">
+        <p className="eyebrow eyebrow-lg in">THE SOLUTION</p>
+        <h2 className="one-line in" style={i(1)}>Every lecture becomes a map, a wiki and a game.</h2>
+        <div className="trio trio-high">
           {[
             { icon: <Globe />, n: '01', t: 'Knowledge map' },
             { icon: <BookOpen />, n: '02', t: 'Linked summaries' },
@@ -162,7 +168,7 @@ const SLIDES: Slide[] = [
     notes:
       '[1:00–1:20] LIVE. The map is the big picture. Every important concept from the course is a node; every line is a real connection. Click a concept and you instantly see what it builds on and what builds on it, across lectures and even across courses. No more scrolling through 212 slides to find one idea.',
     render: (load) => (
-      <div className="split">
+      <div className="split split-live">
         <div className="copy">
           <p className="eyebrow in">01 · KNOWLEDGE MAP</p>
           <h2 className="in" style={i(1)}>See how every concept connects.</h2>
@@ -177,7 +183,7 @@ const SLIDES: Slide[] = [
     notes:
       '[1:20–1:40] LIVE. Every lecture also gets a structured summary. Key terms are cross-linked: hover over one, and a short explanation pops up right where you need it, with one click into the map. Each lecture gets its own glossary, generated automatically. It’s the lecture as a wiki.',
     render: (load) => (
-      <div className="split">
+      <div className="split split-live">
         <div className="copy">
           <p className="eyebrow in">02 · LINKED SUMMARIES</p>
           <h2 className="in" style={i(1)}>Every lecture, written like a wiki.</h2>
@@ -193,7 +199,7 @@ const SLIDES: Slide[] = [
     notes:
       '[1:40–2:00] LIVE. Then the game. Think Kahoot meets Duolingo: quick questions from simple recall up to real application, streaks that multiply your points, and spaced repetition that brings back exactly what you got wrong. Points buy perks: mascots, skins, upgrades for your own supermarket. Lena isn’t cramming at 11 p.m. anymore. She plays ten minutes a day.',
     render: (load) => (
-      <div className="split">
+      <div className="split split-live">
         <div className="copy">
           <p className="eyebrow in">03 · GAMIFIED QUIZ</p>
           <h2 className="in" style={i(1)}>Kahoot energy. Duolingo habit.</h2>
@@ -256,7 +262,7 @@ const SLIDES: Slide[] = [
     notes:
       '[optional, ~20s] LIVE. Let’s prove it. I pick “Software Engineering”, drop in its slides and press Ingest. A moment later, Software Engineering is in the wiki: click “Show in the map” and its whole branch is there. (To repeat the demo: “Reset the demo” at the bottom of the upload page.)',
     render: (load) => (
-      <div className="split">
+      <div className="split split-live">
         <div className="copy">
           <p className="eyebrow in">TRY IT · LIVE</p>
           <h2 className="in" style={i(1)}>Drop in a lecture. Watch it appear.</h2>
@@ -267,26 +273,15 @@ const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'value',
+    id: 'finale',
     notes:
       '[2:30–3:00] For you, that means three things. It scales: every course, every semester, with no content team behind it. It needs zero maintenance: new material flows in on its own. And it drives engagement, because students come back for a game, not a PDF. We have a complete, working prototype today; you just saw it live. Our ask: pilot Lecture Graph in one course this semester, and watch what your students do with it. Upload once. Learn everything.',
     render: () => (
       <>
-        <p className="eyebrow in">WHY IT PAYS OFF</p>
-        <h2 className="in" style={i(1)}>Upload once. Learn everything.</h2>
-        <div className="values">
-          {[
-            { icon: <Users />, t: 'Every course' },
-            { icon: <Wrench />, t: 'Zero maintenance' },
-            { icon: <Activity />, t: 'Higher engagement' },
-          ].map((v, k) => (
-            <div key={v.t} className="value in" style={i(2 + k)}>{v.icon}<h3>{v.t}</h3></div>
-          ))}
-        </div>
-        <div className="cta in" style={i(5)}>
-          <p className="cta-text"><Check /> Working prototype, ready today.</p>
-          <p className="cta-pill">Next step: a one-course pilot</p>
-        </div>
+        <p className="eyebrow eyebrow-lg in">WHAT WE BUILT</p>
+        <h2 className="wide in" style={i(1)}>From a pile of PDFs to a study world you want to be in.</h2>
+        <img className="finale-mascot pop" style={i(3)} src="/pitch/nexus-mascot.png" alt="The Nexus mascot" />
+        <p className="finale-tag in" style={i(4)}>Upload once. Learn everything!</p>
       </>
     ),
   },
