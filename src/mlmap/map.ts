@@ -417,6 +417,7 @@ const nodeEls = new Map<string, SVGGElement>();
 const tagbars = new Map<string, SVGGElement>();
 /** Per node, the "+N children hidden at this zoom" badge. */
 const moreEls = new Map<string, SVGGElement>();
+const labelEls = new Map<string, SVGTextElement>();
 let bounds = { x: 0, y: 0, w: 1, h: 1 };
 
 type Anchor = { x: number; y: number; nx: number; ny: number };
@@ -550,6 +551,24 @@ function paintMore(): void {
   }
 }
 
+/** Centre a box's label unless it is a leaf at this zoom level: a box with no currently-visible
+ *  child reads like a list item and stays left-aligned, while anything with a visible child (down
+ *  to the box that owns the deepest visible row) reads like a heading and centres. Recomputed on
+ *  every level change, since "no visible child" depends on the level, not just on the data: a box
+ *  that looks like a leaf because its children are hidden switches to centred the moment zooming
+ *  in reveals them, and back when it collapses again. */
+function paintLabelAlign(): void {
+  for (const g of all) {
+    const text = labelEls.get(g.node.id);
+    if (!text || !g.vis) continue;
+    const centered = g.node.children.some((c) => G(c).vis);
+    const x = centered ? g.w / 2 : PAD_X * g.s;
+    if (centered) text.setAttribute("text-anchor", "middle"); else text.removeAttribute("text-anchor");
+    text.setAttribute("x", `${x}`);
+    for (const t of text.querySelectorAll("tspan")) t.setAttribute("x", `${x}`);
+  }
+}
+
 function renderNodes(): void {
   for (const g of all) {
     const n = g.node, s = g.s;
@@ -563,8 +582,11 @@ function renderNodes(): void {
     svgEl("rect", { class: "box", width: g.w, height: g.h, rx, ry: rx }, el);
     tagbars.set(n.id, svgEl("g", { class: "tagbar" }, el));
     moreEls.set(n.id, svgEl("g", { class: "more" }, el));
+    // x is a placeholder: paintLabelAlign sets the real x/text-anchor once vis is known for this
+    // level (renderNodes runs before the first setLevel, with every node provisionally vis=true).
     const text = svgEl("text", { class: "label", x: PAD_X * s, y: (PAD_Y + LINE_H - 4) * s }, el);
     g.lines.forEach((line, i) => { svgEl("tspan", { x: PAD_X * s, dy: i ? LINE_H * s : 0 }, text).textContent = line; });
+    labelEls.set(n.id, text);
     svgEl("title", {}, el).textContent = (n.type ? `${n.label}: ${n.type}` : n.label) +
       (g.cov.length ? `\nCourses: ${g.cov.map((c) => COURSE_NAMES[c]).join(", ")}` : "");
     g.el = el;
@@ -596,7 +618,7 @@ export function buildMap(svgRoot: SVGSVGElement, viewport: SVGGElement): void {
   measureAll();
   seed();
   vp.textContent = "";
-  nodeEls.clear(); tagbars.clear(); moreEls.clear();
+  nodeEls.clear(); tagbars.clear(); moreEls.clear(); labelEls.clear();
   [edgeLayer, relLayer, nodeLayer, labelLayer] = [0, 1, 2, 3].map(() => svgEl("g", {}, vp)) as [SVGGElement, SVGGElement, SVGGElement, SVGGElement];
   renderNodes();            // elements must exist before setLevel toggles .lod-hidden on them
   setLevel(level, true);
@@ -705,6 +727,7 @@ function setLevel(max: number, force = false): void {
   computeRelX();
   colParents = all.filter((g) => g.vis && g.depth === STACK_FROM - 1 && g.cols.length);
   paintMore();
+  paintLabelAlign();
   placeStacks();
   measureBounds();
   if (grew) { sim.alpha = Math.max(sim.alpha, 1); runTicks(RESETTLE_TICKS); }

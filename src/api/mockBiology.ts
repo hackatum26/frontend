@@ -108,50 +108,52 @@ function flatten(s: Spec, parent: string | null, out: RawBox[]): RawBox[] {
 const INTO_TREE = ['paradigms', 'training', 'trust']
 
 // ───────── connections ─────────
-const S = (from: string, to: string, label: string): Related => ({ from, to, label, kind: 'solid' })
-const D = (from: string, to: string, label: string): Related => ({ from, to, label, kind: 'suggested' })
-const I = (from: string, to: string, label = ''): Related => ({ from, to, label, kind: 'internal' })
+// These links are drawn unlabelled: the map renders a label as "suggested: <label>" at the curve's
+// midpoint, which these long cross-domain analogies read badly as.
+const S = (from: string, to: string): Related => ({ from, to, kind: 'solid' })
+const D = (from: string, to: string): Related => ({ from, to, kind: 'suggested' })
+const I = (from: string, to: string): Related => ({ from, to, kind: 'internal' })
 
 const LINKS: Related[] = [
   // 2b: AI in Medicine → Machine Learning
-  S('aim_seg', 'unet', 'nnU-Net'), S('aim_seg', 'fcn', 'dense prediction'), S('aim_seg', 'rf', 'RF segmentation'), S('aim_seg', 'vit', 'ViT segmentation'),
-  S('aim_reg', 'unet', 'VoxelMorph'), S('aim_reg', 'gd', 'optimise the deformation'),
-  S('aim_cases', 'resnet', 'CheXNet, brain age'), S('aim_cases', 'cnn', 'image classifiers'), S('aim_cases', 'xai', 'Grad-CAM'),
-  S('aim_neuro', 'unsup', 'anomaly detection'), S('aim_neuro', 'ae', 'AE anomaly detection'), S('aim_neuro', 'vae', 'VAE anomaly detection'), S('aim_neuro', 'gan', 'GAN anomaly detection'),
-  S('aim_path', 'selfsup', 'pathology foundation models'), S('aim_path', 'cnn', 'tile classifiers'),
-  S('aim_data', 'eval', 'splits, ROC/AUC'), S('aim_data', 'fair', 'dataset bias'), S('aim_data', 'privacy', 'patient privacy'),
+  S('aim_seg', 'unet'), S('aim_seg', 'fcn'), S('aim_seg', 'rf'), S('aim_seg', 'vit'),
+  S('aim_reg', 'unet'), S('aim_reg', 'gd'),
+  S('aim_cases', 'resnet'), S('aim_cases', 'cnn'), S('aim_cases', 'xai'),
+  S('aim_neuro', 'unsup'), S('aim_neuro', 'ae'), S('aim_neuro', 'vae'), S('aim_neuro', 'gan'),
+  S('aim_path', 'selfsup'), S('aim_path', 'cnn'),
+  S('aim_data', 'eval'), S('aim_data', 'fair'), S('aim_data', 'privacy'),
 
   // 4a: Human Genomics → AI in Medicine
-  S('hg_cohort', 'aim_data', 'UK Biobank: brain scans and genomes of the same people'),
-  D('hg_readmap', 'aim_reg', 'align to a reference: reference genome ↔ atlas'),
-  D('hg_pan', 'aim_reg', 'many references instead of one: pangenome ↔ multi-atlas'),
-  D('hg_blosum', 'aim_reg', 'a "good match": log-odds scores ↔ mutual information'),
-  D('hg_cancer', 'aim_path', 'same tumours imaged (H&E) and sequenced: predict mutations from tissue'),
-  D('hg_gxe', 'aim_neuro', 'genome as one more modality: personalised medicine'),
+  S('hg_cohort', 'aim_data'),
+  D('hg_readmap', 'aim_reg'),
+  D('hg_pan', 'aim_reg'),
+  D('hg_blosum', 'aim_reg'),
+  D('hg_cancer', 'aim_path'),
+  D('hg_gxe', 'aim_neuro'),
 
   // 4b: Human Genomics → ML boxes with AI in Medicine material
-  D('hg_ethics', 'privacy', 'genomes are re-identifiable: federated analysis, differential privacy'),
-  D('hg_pan', 'fair', 'one Eurocentric reference genome ↔ dataset bias'),
-  D('hg_cohort', 'fair', 'diverse cohorts against dataset bias'),
-  D('hg_gvar', 'unsup', 'deviations from a reference norm: anomaly detection'),
-  D('hg_call', 'eval', 'truth sets: gold standard ↔ benchmark genomes, precision/recall'),
-  D('hg_phred', 'uncert', 'a Phred score is a calibrated per-call error probability'),
-  D('hg_othersr', 'transfer', 'platform and batch effects ↔ scanner and site shift'),
-  D('hg_long', 'lstm', 'nanopore base calling with neural sequence models'),
-  D('hg_sc', 'pca', 'dimensionality reduction of cell profiles'),
-  D('hg_sc', 'selfsup', 'foundation models on millions of unlabelled cells'),
-  D('hg_homol', 'bert', 'masked modelling on sequences: protein LMs learn homology'),
-  D('hg_align', 'mae', 'masked sequence modelling'),
+  D('hg_ethics', 'privacy'),
+  D('hg_pan', 'fair'),
+  D('hg_cohort', 'fair'),
+  D('hg_gvar', 'unsup'),
+  D('hg_call', 'eval'),
+  D('hg_phred', 'uncert'),
+  D('hg_othersr', 'transfer'),
+  D('hg_long', 'lstm'),
+  D('hg_sc', 'pca'),
+  D('hg_sc', 'selfsup'),
+  D('hg_homol', 'bert'),
+  D('hg_align', 'mae'),
 
   // 4c: Human Genomics → other ML boxes
-  D('hg_align', 'hmm', 'dynamic programming: Needleman–Wunsch ↔ Viterbi'),
-  S('hg_cov', 'dist', 'Poisson model of coverage'),
+  D('hg_align', 'hmm'),
+  S('hg_cov', 'dist'),
 
   // 4d: inside Human Genomics
   I('hg_map', 'hg_poscl'), I('hg_phys', 'hg_shotgun'), I('hg_shotgun', 'hg_cov'),
-  I('hg_long', 'hg_repeat', 'spans repeats'), I('hg_linked', 'hg_repeat', 'spans repeats'), I('hg_long', 'hg_t2t', 'T2T'),
-  I('hg_pan', 'hg_algo', 'graph reference'), I('hg_readmap', 'hg_call'), I('hg_call', 'hg_sam', 'VCF'),
-  I('hg_blast', 'hg_blosum'), I('hg_cancer', 'hg_cohort', 'cancer genomes'),
+  I('hg_long', 'hg_repeat'), I('hg_linked', 'hg_repeat'), I('hg_long', 'hg_t2t'),
+  I('hg_pan', 'hg_algo'), I('hg_readmap', 'hg_call'), I('hg_call', 'hg_sam'),
+  I('hg_blast', 'hg_blosum'), I('hg_cancer', 'hg_cohort'),
 ]
 
 /** AI in Medicine lecture number → the Medicine boxes it covers (the lecture filter). */
