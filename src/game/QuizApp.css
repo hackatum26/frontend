@@ -131,6 +131,11 @@
     gap: 4px;
     padding: 0 16px;
     border-bottom: 1px solid var(--border);
+    /* Stays at the top while the page below it scrolls. */
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
 
     .tab {
       padding: 14px 18px 12px;

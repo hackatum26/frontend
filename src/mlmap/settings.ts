@@ -12,7 +12,7 @@ export interface Settings {
   lecTab: string;   // lectures view: "all" or a course id
 }
 
-export const DEFAULTS: Settings = { root: "", vault: "WS26:27", view: "map", colorBy: "family", filtersOpen: true, lecTab: "all" };
+export const DEFAULTS: Settings = { root: "", vault: "WS26:27", view: "map", colorBy: "family", filtersOpen: false, lecTab: "all" };
 const KEY = "mlmap.settings";
 
 function load(): Settings {
